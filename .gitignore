@@ -1,1 +1,9 @@
 # BMAD (local only)
+
+# Node / TypeScript artifacts
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local environment
+.DS_Store

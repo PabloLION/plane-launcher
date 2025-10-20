@@ -1,12 +1,40 @@
 {
   "name": "mcp-plane-local",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "CLI tool that boots a local Plane stack and attached MCP server in one command.",
-  "main": "index.js",
+  "type": "module",
+  "main": "dist/launcher.js",
+  "types": "dist/launcher.d.ts",
   "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "dev": "tsx watch src/launcher.ts",
+    "lint": "echo \"TODO: add lint configuration\"",
+    "prepare": "npm run build",
+    "start": "node dist/launcher.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "keywords": [],
+  "bin": {
+    "mcp-plane-local": "dist/launcher.js"
+  },
+  "keywords": [
+    "plane",
+    "mcp",
+    "cli",
+    "docker",
+    "local"
+  ],
   "author": "PabloLION <pablolionshi@gmail.com>",
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.3"
+  }
 }
