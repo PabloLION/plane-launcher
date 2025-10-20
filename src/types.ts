@@ -1,11 +1,23 @@
 export interface LauncherConfig {
-  dockerSocketPath?: string;
   containerName: string;
+  frontendUrl: string;
+  backendUrl: string;
+  frontendPort: number;
+  backendPort: number;
+  mcpPort: number;
+  imageTag: string;
+  healthTimeoutSeconds: number;
+  skipStart: boolean;
+  logDir: string;
+  configPath: string;
+  workspaceSlug?: string;
+  apiKey?: string;
+  mcpEnv: Record<string, string>;
+}
+
+export interface ResolvedLauncherConfig extends LauncherConfig {
   readinessUrl: string;
   readinessTimeoutMs: number;
-  mcpEnv: Record<string, string>;
-  configPath: string;
-  errorDir: string;
 }
 
 export interface LaunchResult {
@@ -21,5 +33,9 @@ export interface PlaneStatus {
 export interface JsonErrorPayload {
   timestamp: string;
   message: string;
+  type?: string;
+  component?: string;
+  code?: string;
+  retryable?: boolean;
   details?: unknown;
 }

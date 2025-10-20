@@ -5,14 +5,14 @@ import { basename } from "node:path";
 
 import { buildDefaultConfig } from "./config.js";
 import { ensurePlaneContainers } from "./docker.js";
-import { launchMcpServer } from "./mcp.js";
 import { error, info } from "./logger.js";
+import { launchMcpServer } from "./mcp.js";
 import type { JsonErrorPayload } from "./types.js";
 
-async function writeErrorFile(errorDir: string, payload: JsonErrorPayload) {
-  await mkdir(errorDir, { recursive: true });
+async function writeErrorFile(logDir: string, payload: JsonErrorPayload) {
+  await mkdir(logDir, { recursive: true });
   const fileName = `error-${Date.now()}.json`;
-  const filePath = `${errorDir}/${fileName}`;
+  const filePath = `${logDir}/${fileName}`;
   await writeFile(filePath, JSON.stringify(payload, null, 2), "utf8");
   return filePath;
 }
@@ -44,7 +44,7 @@ main().catch(async (err) => {
   };
 
   try {
-    const path = await writeErrorFile(config.errorDir, payload);
+    const path = await writeErrorFile(config.logDir, payload);
     error(`Fatal error encountered. Details written to ${basename(path)}.`);
     process.exitCode = 1;
   } catch (writeErr) {
