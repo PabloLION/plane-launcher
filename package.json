@@ -1,12 +1,12 @@
 {
-  "name": "plane-launcher",
+  "name": "mcp-plane-local",
   "version": "1.0.0",
-  "description": "Local-first NPX CLI that launches Plane with its MCP server in a single command.",
+  "description": "CLI tool that boots a local Plane stack and attached MCP server in one command.",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
   "author": "PabloLION <pablolionshi@gmail.com>",
-  "license": "AGPL-3.0"
+  "license": "MIT"
 }
