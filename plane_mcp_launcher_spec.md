@@ -1,10 +1,15 @@
-## Project Title: MCP Plane Local
+# Project Title: MCP Plane Local
 
-### Background
+## Background
 
-There is currently no open-source tool that automatically starts a local **Plane (self-hosted)** backend and its **MCP server** together. Existing MCP servers connect only to the remote Plane cloud and do not ensure that local services are running. This project creates a single command-line tool that runs fully offline, checks whether Plane containers are active, starts them if necessary, and launches the MCP server to connect to the local Plane instance.
+There is currently no open-source tool that automatically starts a local
+**Plane (self-hosted)** backend and its **MCP server** together. Existing MCP
+servers connect only to the remote Plane cloud and do not ensure that local
+services are running. This project creates a single command-line tool that runs
+fully offline, checks whether Plane containers are active, starts them if
+necessary, and launches the MCP server to connect to the local Plane instance.
 
-### Objective
+## Objective
 
 Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CLI** (`mcp-plane-local`), that:
 
@@ -15,7 +20,7 @@ Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CL
 - Keeps the process attached (does not exit when MCP exits).
 - Ensures a single Docker instance — reused across all local agents.
 
-### Scope
+## Scope
 
 - Use official **Plane Docker images** (backend + frontend).
 - Integrate **Plane MCP server** (`makeplane/plane-mcp-server`).
@@ -25,7 +30,7 @@ Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CL
 - Target offline/local-only environments (after initial image pull).
 - Licensed under **MIT**.
 
-### Functional Requirements
+## Functional Requirements
 
 1. **Container Lifecycle Management**
 
@@ -55,7 +60,7 @@ Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CL
    - On failure, write a single JSON error file under `~/.mcp-plane-local/errors/`.
    - Exit non-zero on fatal error, silent on normal termination.
 
-### Non-Functional Requirements
+## Non-Functional Requirements
 
 - **Language:** TypeScript → compiled JavaScript for NPX distribution.
 - **Runtime:** Node.js LTS; Bun 1.3+ compatible.
@@ -66,7 +71,7 @@ Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CL
 - **Maintainability:** Minimal, well-typed, modular architecture.
 - **Compatibility:** Official Plane and Plane MCP versions.
 
-### Acceptance Criteria
+## Acceptance Criteria
 
 - ✅ `npx mcp-plane-local` starts or reuses Plane container automatically.
 - ✅ MCP connects successfully to local Plane backend.
@@ -75,7 +80,7 @@ Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CL
 - ✅ On abnormal exit, an error file is written.
 - ✅ MIT license notice present in all distributed code.
 
-### Deliverables
+## Deliverables
 
 - TypeScript source repository.
 - Built JavaScript for NPX publication.
@@ -83,6 +88,9 @@ Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CL
 - README with setup and usage instructions.
 - Example Docker Compose reference.
 
-### Summary
+## Summary
 
-**MCP Plane Local** provides a single-command local environment for Plane and its MCP server. It ensures automatic container startup, persistent MCP connection, and clean error reporting, enabling developers and agents to work entirely offline with minimal setup.
+**MCP Plane Local** provides a single-command local environment for Plane and
+its MCP server. It ensures automatic container startup, persistent MCP
+connection, and clean error reporting, enabling developers and agents to work
+entirely offline with minimal setup.
