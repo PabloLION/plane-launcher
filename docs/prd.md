@@ -68,13 +68,17 @@ the initial image pull and share a singleton Docker environment to avoid conflic
 2. **Singleton Docker Lifecycle**
 
    - Detect existing containers matching `container_name` (default: `plane-singleton`).
-   - Start containers detached if they are absent or stopped, using the configured image tag.
-   - Respect `skip_start = true` to disable start logic while still performing health checks.
+   - Start containers detached if they are absent or stopped, using the configured image tag, when health
+     checks are enabled and `skip_start = false`.
+   - Respect `skip_start = true` to avoid auto-starting Plane when health checks fail.
+   - When `skip_health_check = true`, do not start or manage containers at all; the user is responsible
+     for running Plane, and failures are surfaced via MCP/backend errors.
 
 3. **Readiness Detection**
 
-   - Poll `backend_url` (default `http://localhost:9145`) for `/api/health` until success or timeout (`health_timeout` seconds).
-   - Surface timeout errors via structured JSON.
+   - When `skip_health_check = false`, poll `backend_url` (default `http://localhost:9145`) for
+     `/api/health` until success or timeout (`health_timeout` seconds).
+   - Surface timeout errors via structured JSON, including a clear error code.
 
 4. **MCP Server Launch**
 
@@ -108,7 +112,8 @@ over built-in defaults.
 | `backend_port`   | number | `9145`                        | Host port for Plane API (`-p backend_port:8000`).      |
 | `image_tag`      | string | `"latest"`                    | Optional Plane image tag.                              |
 | `health_timeout` | number | `60`                          | Seconds to wait for Plane readiness.                   |
-| `skip_start`     | bool   | `false`                       | Skip launcher Docker start operations.                 |
+| `skip_start`     | bool   | `false`                       | Do not auto-start Plane when health checks fail.       |
+| `skip_health_check` | bool | `false`                      | Skip HTTP health checks and all auto-start logic.      |
 | `log_dir`        | string | `"~/.mcp-plane-local/errors"` | Directory for JSON error files.                        |
 | `mcp_port`       | number | `9143`                        | Host port for MCP server.                              |
 
@@ -140,13 +145,15 @@ mcp_port = 9143
 image_tag = "latest"
 health_timeout = 60
 skip_start = false
+skip_health_check = false
 log_dir = "~/.mcp-plane-local/errors"
 ```
 
 ## 7. Non-Functional Requirements
 
 - **Performance:** Plane readiness check completes within 60 seconds under normal conditions.
-- **Compatibility:** Works on macOS, Linux, and Windows (Docker Desktop ≥ 4.30 / API v1.45).
+- **Compatibility:** First-class support for macOS (Docker Desktop ≥ 4.30 / API v1.45); Linux and Windows
+  are supported on a best-effort basis.
 - **Security:** Never transmits telemetry; stores API tokens locally only.
 - **Maintainability:** TypeScript codebase using Biome formatting/linting, Vitest coverage enabled.
 - **Reliability:** Handles Docker socket permission errors and port conflicts gracefully, emitting JSON error diagnostics.
