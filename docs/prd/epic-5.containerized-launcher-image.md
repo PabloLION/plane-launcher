@@ -1,4 +1,4 @@
-# Epic 6: Containerized Launcher Image
+# Epic 5: Containerized Launcher Image
 
 ## Status
 
