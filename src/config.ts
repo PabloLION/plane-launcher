@@ -196,8 +196,15 @@ function coerceAndValidate(config: PartialConfig): LauncherConfig {
     "healthTimeoutSeconds",
   );
 
-  const frontendUrl = config.frontendUrl ?? `http://localhost:${frontendPort}`;
-  const backendUrl = config.backendUrl ?? `http://localhost:${backendPort}`;
+  const frontendUrl =
+    config.frontendUrl === DEFAULT_FRONTEND_URL && frontendPort !== DEFAULT_FRONTEND_PORT
+      ? `http://localhost:${frontendPort}`
+      : (config.frontendUrl ?? `http://localhost:${frontendPort}`);
+
+  const backendUrl =
+    config.backendUrl === DEFAULT_BACKEND_URL && backendPort !== DEFAULT_BACKEND_PORT
+      ? `http://localhost:${backendPort}`
+      : (config.backendUrl ?? `http://localhost:${backendPort}`);
 
   const logDir = config.logDir ? expandHome(config.logDir) : DEFAULT_ERROR_DIR;
   const configPath = config.configPath ? expandHome(config.configPath) : DEFAULT_CONFIG_PATH;
