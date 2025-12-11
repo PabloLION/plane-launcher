@@ -1,6 +1,8 @@
-import type { LaunchResult, PlaneStatus } from "./types.js";
+import type { LaunchResult, PlaneStatus, ResolvedLauncherConfig } from "./types.js";
 
-export async function ensurePlaneContainers(): Promise<LaunchResult> {
+export async function ensurePlaneContainers(
+  _config?: ResolvedLauncherConfig,
+): Promise<LaunchResult> {
   // TODO: implement docker lifecycle management
   return {
     startedPlane: false,

@@ -3,7 +3,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 
-import { buildDefaultConfig } from "./config.js";
+import { parseCliArgs } from "./cli.js";
+import { buildDefaultConfig, resolveConfig } from "./config.js";
 import { ensurePlaneContainers } from "./docker.js";
 import { error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
@@ -18,10 +19,11 @@ async function writeErrorFile(logDir: string, payload: JsonErrorPayload) {
 }
 
 async function main() {
-  const config = buildDefaultConfig();
+  const cliArgs = parseCliArgs();
+  const config = await resolveConfig(cliArgs);
   info(`Using configuration file: ${config.configPath}`);
 
-  const launchResult = await ensurePlaneContainers();
+  const launchResult = await ensurePlaneContainers(config);
   if (launchResult.startedPlane) {
     info("Started Plane containers.");
   } else if (launchResult.reusedPlane) {

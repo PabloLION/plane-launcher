@@ -8,6 +8,7 @@ export interface LauncherConfig {
   imageTag: string;
   healthTimeoutSeconds: number;
   skipStart: boolean;
+  skipHealthCheck: boolean;
   logDir: string;
   configPath: string;
   workspaceSlug?: string;
