@@ -65,6 +65,11 @@ npx mcp-plane-local --skip-health-check
 
 This launches only the MCP server, assuming Plane is already running.
 
+> **Warning:** With `--skip-health-check`, the launcher does not verify Plane
+> is running or healthy. MCP server errors will surface if Plane is
+> unavailable. Use `--skip-start` instead if you want health checks but no
+> auto-start on failure.
+
 ## Configuration
 
 Configuration follows precedence: **defaults < TOML file < env vars < CLI**.
@@ -128,6 +133,10 @@ api_key = "your-api-key"
 | `MCP_PLANE_LOG_DIR`          | `logDir`            |
 
 ## Error Handling
+
+Configuration is validated before any Docker or network calls. Invalid ports,
+paths, or config files produce immediate errors without attempting to start
+containers.
 
 On fatal errors, structured JSON is written to `~/.mcp-plane-local/errors/`:
 
