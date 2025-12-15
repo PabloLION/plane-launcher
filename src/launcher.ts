@@ -10,10 +10,10 @@ import { error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
 import type { ResolvedLauncherConfig } from "./types.js";
 
-async function main() {
+export async function main(argv?: string[]): Promise<void> {
   let config: ResolvedLauncherConfig | undefined;
   try {
-    const cliArgs = parseCliArgs();
+    const cliArgs = parseCliArgs(argv);
     config = await resolveConfig(cliArgs);
     info(`Using configuration file: ${config.configPath}`);
 
@@ -48,4 +48,8 @@ async function main() {
   }
 }
 
-main();
+// Run if executed directly (not imported)
+const isMainModule = import.meta.url === `file://${process.argv[1]}`;
+if (isMainModule) {
+  main();
+}
