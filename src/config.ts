@@ -114,8 +114,7 @@ function normalizeTomlConfig(raw: Record<string, unknown>): PartialConfig {
     if (!mappedKey) {
       continue;
     }
-    // @ts-expect-error dynamic assignment
-    result[mappedKey] = value as never;
+    (result as Record<string, unknown>)[mappedKey] = value;
   }
   return result;
 }
@@ -142,19 +141,16 @@ function readEnvConfig(): PartialConfig {
     if (value === undefined) continue;
 
     if (configKey.endsWith("Port") || configKey === "healthTimeoutSeconds") {
-      // @ts-expect-error dynamic assignment with coercion
-      result[configKey] = Number(value);
+      (result as Record<string, unknown>)[configKey] = Number(value);
       continue;
     }
 
     if (configKey === "skipStart" || configKey === "skipHealthCheck") {
-      // @ts-expect-error dynamic assignment
-      result[configKey] = value === "true";
+      (result as Record<string, unknown>)[configKey] = value === "true";
       continue;
     }
 
-    // @ts-expect-error dynamic assignment
-    result[configKey] = value as never;
+    (result as Record<string, unknown>)[configKey] = value;
   }
 
   return result;
