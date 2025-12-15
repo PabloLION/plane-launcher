@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output (will be rebuilt in container)
+dist/
+
+# Development and test files
+.dev/
+coverage/
+*.test.ts
+vitest.config.ts
+
+# Git
+.git/
+.gitignore
+
+# IDE
+.vscode/
+.idea/
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Config examples (users mount their own)
+*.toml
+
+# OS files
+.DS_Store
+Thumbs.db

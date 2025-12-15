@@ -18,7 +18,9 @@
     "start": "node dist/launcher.js",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest --passWithNoTests",
-    "test:coverage": "vitest run --coverage --passWithNoTests"
+    "test:coverage": "vitest run --coverage --passWithNoTests",
+    "docker:build": "docker build -t mcp-plane-local .",
+    "docker:run": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ~/.mcp-plane-local:/root/.mcp-plane-local -p 9143:9143 -p 9144:9144 -p 9145:9145 mcp-plane-local"
   },
   "bin": {
     "mcp-plane-local": "dist/launcher.js"

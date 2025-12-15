@@ -25,9 +25,45 @@ npx mcp-plane-local --mcp-port 9200 --backend-port 9201 --frontend-port 9202
 
 ## Requirements
 
-- **Node.js 22+**
+- **Node.js 22+** (or use Docker image below)
 - **Docker Desktop** (v4.30+ recommended) or Docker Engine
 - Ports 9143-9145 available (or use `--*-port` flags to override)
+
+## Docker Image
+
+Run the launcher without installing Node.js:
+
+```bash
+# Build the image
+docker build -t mcp-plane-local .
+
+# Run with Docker socket and config mounted
+docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v ~/.mcp-plane-local:/root/.mcp-plane-local \
+  -p 9143:9143 \
+  -p 9144:9144 \
+  -p 9145:9145 \
+  mcp-plane-local
+
+# Pass CLI arguments
+docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v ~/.mcp-plane-local:/root/.mcp-plane-local \
+  -p 9143:9143 -p 9144:9144 -p 9145:9145 \
+  mcp-plane-local --profile staging
+
+# Use npm scripts
+npm run docker:build
+npm run docker:run
+```
+
+Volume mounts:
+
+- `/var/run/docker.sock` - Docker socket (required to manage Plane containers)
+- `~/.mcp-plane-local` - Config and error logs (optional)
+
+Image tags follow npm versions when published.
 
 ## Offline Usage
 
