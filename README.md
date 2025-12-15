@@ -72,13 +72,15 @@ This launches only the MCP server, assuming Plane is already running.
 
 ## Configuration
 
-Configuration follows precedence: **defaults < TOML file < env vars < CLI**.
+Configuration follows precedence:
+**defaults < TOML file < profile < env vars < CLI**.
 
 ### CLI Flags
 
 | Flag | Description | Default |
 | ---- | ----------- | ------- |
 | `-c, --config` | Path to TOML config file | (see below) |
+| `-p, --profile` | Select a named profile | - |
 | `--container-name` | Docker container name prefix | `plane-singleton` |
 | `--frontend-port` | Host port for Plane UI | `9144` |
 | `--backend-port` | Host port for Plane API | `9145` |
@@ -114,7 +116,30 @@ log_dir = "~/.mcp-plane-local/errors"
 # Optional credentials
 workspace_slug = "my-workspace"
 api_key = "your-api-key"
+
+# Named profiles for multiple backends
+[profile.staging]
+backend_url = "http://staging.example.com:8000"
+api_key = "staging-key"
+
+[profile.production]
+backend_url = "http://prod.example.com:8000"
+api_key = "prod-key"
 ```
+
+### Using Profiles
+
+Switch between backends without editing config:
+
+```bash
+# Use staging profile
+npx mcp-plane-local --profile staging
+
+# Use production profile
+npx mcp-plane-local -p production
+```
+
+Profile overrides apply after TOML top-level values but before env/CLI.
 
 ### Environment Variables
 
@@ -131,6 +156,7 @@ api_key = "your-api-key"
 | `MCP_PLANE_SKIP_START`       | `skipStart`         |
 | `MCP_PLANE_SKIP_HEALTH_CHECK`| `skipHealthCheck`   |
 | `MCP_PLANE_LOG_DIR`          | `logDir`            |
+| `MCP_PLANE_PROFILE`          | `profile`           |
 
 ## Error Handling
 

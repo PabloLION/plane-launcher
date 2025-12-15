@@ -26,7 +26,8 @@ export function parseCliArgs(argv = process.argv): CliPartialConfig {
     .option("--skip-health-check", "Skip health checks and auto-start logic")
     .option("--log-dir <path>", "Directory for structured error logs")
     .option("--workspace-slug <slug>", "Plane workspace slug")
-    .option("--api-key <key>", "Plane API key");
+    .option("--api-key <key>", "Plane API key")
+    .option("-p, --profile <name>", "Select a named profile from config");
 
   program.parse(argv);
   const opts = program.opts();
@@ -46,6 +47,7 @@ export function parseCliArgs(argv = process.argv): CliPartialConfig {
   if (opts.logDir) result.logDir = opts.logDir;
   if (opts.workspaceSlug) result.workspaceSlug = opts.workspaceSlug;
   if (opts.apiKey) result.apiKey = opts.apiKey;
+  if (opts.profile) result.profile = opts.profile;
 
   return result;
 }

@@ -71,6 +71,96 @@ describe("config resolution", () => {
   });
 });
 
+describe("profile resolution", () => {
+  it("applies profile overrides when --profile is specified", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(
+      tomlPath,
+      [
+        "backend_port = 9000",
+        "",
+        "[profile.client_a]",
+        'backend_url = "http://client-a.local:8000"',
+        'api_key = "key_a"',
+        "backend_port = 8000",
+      ].join("\n"),
+    );
+
+    const result = await resolveConfig({
+      configPath: tomlPath,
+      profile: "client_a",
+    });
+
+    expect(result.backendUrl).toBe("http://client-a.local:8000");
+    expect(result.apiKey).toBe("key_a");
+    expect(result.backendPort).toBe(8000);
+    expect(result.activeProfile).toBe("client_a");
+  });
+
+  it("errors when profile is not found", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(tomlPath, "backend_port = 9000\n");
+
+    await expect(
+      resolveConfig({
+        configPath: tomlPath,
+        profile: "nonexistent",
+      }),
+    ).rejects.toThrow('Profile "nonexistent" not found');
+  });
+
+  it("maintains precedence: defaults < file < profile < env < cli", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(
+      tomlPath,
+      [
+        'image_tag = "file-tag"',
+        "backend_port = 9000",
+        "",
+        "[profile.test]",
+        'image_tag = "profile-tag"',
+        "backend_port = 8000",
+      ].join("\n"),
+    );
+
+    const originalEnv = { ...process.env };
+    process.env.MCP_PLANE_IMAGE_TAG = "env-tag";
+
+    const result = await resolveConfig({
+      configPath: tomlPath,
+      profile: "test",
+      backendPort: 7000,
+    });
+
+    process.env = originalEnv;
+
+    // profile overrides file (backend_port 8000 > 9000), but env overrides profile
+    expect(result.imageTag).toBe("env-tag");
+    // CLI overrides everything
+    expect(result.backendPort).toBe(7000);
+    expect(result.activeProfile).toBe("test");
+  });
+
+  it("works without profile (backward compatible)", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(
+      tomlPath,
+      ["backend_port = 9000", "", "[profile.unused]", "backend_port = 8000"].join("\n"),
+    );
+
+    const result = await resolveConfig({
+      configPath: tomlPath,
+    });
+
+    expect(result.backendPort).toBe(9000);
+    expect(result.activeProfile).toBeUndefined();
+  });
+});
+
 afterAll(() => {
   for (const dir of tempDirs) {
     rmSync(dir, { recursive: true, force: true });

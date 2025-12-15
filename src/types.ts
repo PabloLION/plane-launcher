@@ -1,3 +1,16 @@
+/** Fields that can be overridden by a profile */
+export interface ProfileOverrides {
+  containerName?: string;
+  frontendUrl?: string;
+  backendUrl?: string;
+  frontendPort?: number;
+  backendPort?: number;
+  mcpPort?: number;
+  imageTag?: string;
+  workspaceSlug?: string;
+  apiKey?: string;
+}
+
 export interface LauncherConfig {
   containerName: string;
   frontendUrl: string;
@@ -14,11 +27,15 @@ export interface LauncherConfig {
   workspaceSlug?: string;
   apiKey?: string;
   mcpEnv: Record<string, string>;
+  /** Selected profile name (if any) */
+  profile?: string;
 }
 
 export interface ResolvedLauncherConfig extends LauncherConfig {
   readinessUrl: string;
   readinessTimeoutMs: number;
+  /** Active profile name for logging */
+  activeProfile?: string;
 }
 
 export interface LaunchResult {

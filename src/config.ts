@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { parse as parseToml } from "toml";
 
 import { info } from "./logger.js";
-import type { LauncherConfig, ResolvedLauncherConfig } from "./types.js";
+import type { LauncherConfig, ProfileOverrides, ResolvedLauncherConfig } from "./types.js";
 
 const DEFAULT_CONTAINER_NAME = "plane-singleton";
 const DEFAULT_FRONTEND_PORT = 9144;
@@ -53,6 +53,20 @@ const ENV_KEY_MAP: Record<string, keyof LauncherConfig> = {
   MCP_PLANE_LOG_DIR: "logDir",
   MCP_PLANE_FRONTEND_URL: "frontendUrl",
   MCP_PLANE_BACKEND_URL: "backendUrl",
+  MCP_PLANE_PROFILE: "profile",
+};
+
+/** Keys that can appear in a profile section */
+const PROFILE_KEY_MAP: Record<string, keyof ProfileOverrides> = {
+  container_name: "containerName",
+  frontend_url: "frontendUrl",
+  backend_url: "backendUrl",
+  frontend_port: "frontendPort",
+  backend_port: "backendPort",
+  mcp_port: "mcpPort",
+  image_tag: "imageTag",
+  workspace_slug: "workspaceSlug",
+  api_key: "apiKey",
 };
 
 function expandHome(input: string): string {
@@ -107,6 +121,11 @@ export function buildDefaultConfig(): ResolvedLauncherConfig {
   };
 }
 
+interface TomlConfigResult {
+  config: PartialConfig;
+  profiles: Record<string, ProfileOverrides>;
+}
+
 function normalizeTomlConfig(raw: Record<string, unknown>): PartialConfig {
   const result: PartialConfig = {};
   for (const [key, value] of Object.entries(raw)) {
@@ -119,9 +138,21 @@ function normalizeTomlConfig(raw: Record<string, unknown>): PartialConfig {
   return result;
 }
 
-async function readTomlConfig(path: string): Promise<PartialConfig> {
+function normalizeProfile(raw: Record<string, unknown>): ProfileOverrides {
+  const result: ProfileOverrides = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const mappedKey = PROFILE_KEY_MAP[key];
+    if (!mappedKey) {
+      continue;
+    }
+    (result as Record<string, unknown>)[mappedKey] = value;
+  }
+  return result;
+}
+
+async function readTomlConfig(path: string): Promise<TomlConfigResult> {
   if (!existsSync(path)) {
-    return {};
+    return { config: {}, profiles: {} };
   }
 
   const content = await readFile(path, "utf8");
@@ -130,7 +161,21 @@ async function readTomlConfig(path: string): Promise<PartialConfig> {
     throw new Error(`Invalid TOML structure in ${path}`);
   }
 
-  return normalizeTomlConfig(parsed as Record<string, unknown>);
+  const raw = parsed as Record<string, unknown>;
+  const config = normalizeTomlConfig(raw);
+
+  // Extract profiles from [profile.*] sections
+  const profiles: Record<string, ProfileOverrides> = {};
+  const profileSection = raw.profile;
+  if (profileSection && typeof profileSection === "object") {
+    for (const [name, profileRaw] of Object.entries(profileSection)) {
+      if (profileRaw && typeof profileRaw === "object") {
+        profiles[name] = normalizeProfile(profileRaw as Record<string, unknown>);
+      }
+    }
+  }
+
+  return { config, profiles };
 }
 
 function readEnvConfig(): PartialConfig {
@@ -224,6 +269,7 @@ function coerceAndValidate(config: PartialConfig): LauncherConfig {
     configPath,
     workspaceSlug: config.workspaceSlug,
     apiKey: config.apiKey,
+    profile: config.profile,
     mcpEnv: {},
   };
 }
@@ -234,12 +280,26 @@ export async function resolveConfig(
   const defaults = buildDefaultConfig();
 
   const configPath = cliOverrides.configPath ?? defaults.configPath;
-  const fileConfig = await readTomlConfig(configPath);
+  const { config: fileConfig, profiles } = await readTomlConfig(configPath);
   const envConfig = readEnvConfig();
 
+  // Determine selected profile: CLI > env > file config
+  const profileName = cliOverrides.profile ?? envConfig.profile ?? fileConfig.profile;
+
+  // Get profile overrides if a profile is selected
+  let profileOverrides: ProfileOverrides = {};
+  if (profileName) {
+    if (!profiles[profileName]) {
+      throw new Error(`Profile "${profileName}" not found in config`);
+    }
+    profileOverrides = profiles[profileName];
+  }
+
+  // Merge in precedence order: defaults → file → profile → env → CLI
   const merged: PartialConfig = {
     ...defaults,
     ...fileConfig,
+    ...profileOverrides,
     ...envConfig,
     ...cliOverrides,
   };
@@ -247,9 +307,15 @@ export async function resolveConfig(
   const validated = coerceAndValidate(merged);
   const resolved = finalizeConfig(validated);
 
+  // Add active profile name if used
+  if (profileName) {
+    (resolved as ResolvedLauncherConfig).activeProfile = profileName;
+  }
+
+  const profileInfo = profileName ? ` Profile: ${profileName}.` : "";
   info(
     `Resolved ports: MCP ${resolved.mcpPort}, frontend ${resolved.frontendPort}, ` +
-      `backend ${resolved.backendPort}. Backend URL: ${resolved.backendUrl}. ` +
+      `backend ${resolved.backendPort}. Backend URL: ${resolved.backendUrl}.${profileInfo} ` +
       `Skip health check: ${resolved.skipHealthCheck}. Skip start: ${resolved.skipStart}.`,
   );
 
