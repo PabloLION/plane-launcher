@@ -115,6 +115,29 @@ describe("docker lifecycle", () => {
 
     rmSync(home, { recursive: true, force: true });
   });
+
+  it("surfaces clear error when docker compose fails (e.g. missing images)", async () => {
+    const home = makeHome();
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const list = args as string[];
+      if (list.includes("ps")) {
+        cb(null, "", "");
+      } else if (list.includes("compose")) {
+        cb(new Error("pull access denied, repository does not exist"), "", "");
+      } else {
+        cb(null, "", "");
+      }
+    });
+    vi.stubGlobal("fetch", vi.fn());
+
+    const { ensurePlaneContainers } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = buildDefaultConfig();
+
+    await expect(ensurePlaneContainers(config)).rejects.toThrow(/Failed to start Plane stack/);
+
+    rmSync(home, { recursive: true, force: true });
+  });
 });
 
 afterAll(() => {

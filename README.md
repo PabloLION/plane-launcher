@@ -10,5 +10,186 @@ This tool wraps and orchestrates the upstream open source projects:
 - `makeplane/plane` (Plane core application)
 - `makeplane/plane-mcp-server` (Plane MCP server)
 
-See `docs/prd.md` and `docs/architecture.md` for the current product
-requirements and architecture details.
+## Quickstart
+
+```bash
+# Run with defaults (requires Docker Desktop running)
+npx mcp-plane-local
+
+# Skip Docker management (user-managed Plane)
+npx mcp-plane-local --skip-health-check
+
+# Custom ports
+npx mcp-plane-local --mcp-port 9200 --backend-port 9201 --frontend-port 9202
+```
+
+## Requirements
+
+- **Node.js 22+**
+- **Docker Desktop** (v4.30+ recommended) or Docker Engine
+- Ports 9143-9145 available (or use `--*-port` flags to override)
+
+## Offline Usage
+
+After the initial image pull, the launcher works fully offline.
+
+### Pre-pull Images for Offline Use
+
+```bash
+docker pull makeplane/plane-backend:latest
+docker pull makeplane/plane-frontend:latest
+```
+
+### Offline Launch
+
+With images cached locally, the launcher succeeds without network:
+
+```bash
+npx mcp-plane-local
+```
+
+If images are missing, the launcher produces a clear error:
+
+```text
+Failed to start Plane stack: ...
+```
+
+### Skip Docker Management
+
+If you run Plane separately (e.g., via your own compose file), skip all
+Docker management:
+
+```bash
+npx mcp-plane-local --skip-health-check
+```
+
+This launches only the MCP server, assuming Plane is already running.
+
+## Configuration
+
+Configuration follows precedence: **defaults < TOML file < env vars < CLI**.
+
+### CLI Flags
+
+| Flag | Description | Default |
+| ---- | ----------- | ------- |
+| `-c, --config` | Path to TOML config file | (see below) |
+| `--container-name` | Docker container name prefix | `plane-singleton` |
+| `--frontend-port` | Host port for Plane UI | `9144` |
+| `--backend-port` | Host port for Plane API | `9145` |
+| `--mcp-port` | Host port for MCP server | `9143` |
+| `--image-tag` | Plane Docker image tag | `latest` |
+| `--health-timeout` | Seconds to wait for Plane health | `60` |
+| `--skip-start` | Don't auto-start if health fails | `false` |
+| `--skip-health-check` | Skip health checks and Docker | `false` |
+| `--log-dir` | Directory for error logs | (see below) |
+| `--workspace-slug` | Plane workspace slug | - |
+| `--api-key` | Plane API key | - |
+
+Default paths:
+
+- Config: `~/.mcp-plane-local/config.toml`
+- Log dir: `~/.mcp-plane-local/errors`
+
+### TOML Configuration
+
+Create `~/.mcp-plane-local/config.toml`:
+
+```toml
+container_name = "plane-singleton"
+frontend_port = 9144
+backend_port = 9145
+mcp_port = 9143
+image_tag = "latest"
+health_timeout = 60
+skip_start = false
+skip_health_check = false
+log_dir = "~/.mcp-plane-local/errors"
+
+# Optional credentials
+workspace_slug = "my-workspace"
+api_key = "your-api-key"
+```
+
+### Environment Variables
+
+| Variable                     | Config Key          |
+| ---------------------------- | ------------------- |
+| `PLANE_API_KEY`              | `apiKey`            |
+| `PLANE_WORKSPACE_SLUG`       | `workspaceSlug`     |
+| `MCP_PLANE_CONTAINER_NAME`   | `containerName`     |
+| `MCP_PLANE_FRONTEND_PORT`    | `frontendPort`      |
+| `MCP_PLANE_BACKEND_PORT`     | `backendPort`       |
+| `MCP_PLANE_MCP_PORT`         | `mcpPort`           |
+| `MCP_PLANE_IMAGE_TAG`        | `imageTag`          |
+| `MCP_PLANE_HEALTH_TIMEOUT`   | `healthTimeoutSeconds` |
+| `MCP_PLANE_SKIP_START`       | `skipStart`         |
+| `MCP_PLANE_SKIP_HEALTH_CHECK`| `skipHealthCheck`   |
+| `MCP_PLANE_LOG_DIR`          | `logDir`            |
+
+## Error Handling
+
+On fatal errors, structured JSON is written to `~/.mcp-plane-local/errors/`:
+
+```json
+{
+  "timestamp": "2025-10-20T10:22:33.900Z",
+  "message": "Port 9145 already in use",
+  "type": "startup",
+  "component": "backend",
+  "code": "E_PORT_CONFLICT",
+  "retryable": false
+}
+```
+
+## Troubleshooting
+
+### Docker not running
+
+```text
+Failed to check docker status; is Docker running?
+```
+
+Start Docker Desktop or the Docker daemon.
+
+### Port conflict
+
+```text
+Port 9145 already in use
+```
+
+Use `--backend-port`, `--frontend-port`, or `--mcp-port` to override.
+
+### Missing images (offline)
+
+```text
+Failed to start Plane stack: ...
+```
+
+Pre-pull images while online:
+
+```bash
+docker pull makeplane/plane-backend:latest
+docker pull makeplane/plane-frontend:latest
+```
+
+### Health timeout
+
+```text
+Plane backend not healthy after 60s
+```
+
+Increase timeout with `--health-timeout 120` or check Docker logs:
+
+```bash
+docker logs plane-singleton-backend
+```
+
+## Documentation
+
+- [Product Requirements](docs/prd.md)
+- [Architecture](docs/architecture.md)
+
+## License
+
+MIT
