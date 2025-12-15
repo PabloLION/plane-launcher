@@ -28,8 +28,8 @@ WORKDIR /app
 # Copy package files
 COPY package.json package-lock.json ./
 
-# Install only production dependencies
-RUN npm ci --omit=dev && npm cache clean --force
+# Install only production dependencies (skip prepare script which needs husky)
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 # Copy built files
 COPY --from=builder /app/dist ./dist
