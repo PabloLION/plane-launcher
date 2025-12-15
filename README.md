@@ -141,6 +141,25 @@ npx mcp-plane-local -p production
 
 Profile overrides apply after TOML top-level values but before env/CLI.
 
+**Compatibility:** Profiles are optional. Without `--profile`, the launcher
+uses top-level config values unchanged. Existing configs work without
+modification.
+
+**Migration:** To adopt profiles without changing behavior, move your current
+values into `[profile.default]` and use `--profile default`:
+
+```toml
+# Before (top-level only)
+backend_url = "http://localhost:9145"
+
+# After (with profiles)
+[profile.default]
+backend_url = "http://localhost:9145"
+
+[profile.staging]
+backend_url = "http://staging.example.com:8000"
+```
+
 ### Environment Variables
 
 | Variable                     | Config Key          |
