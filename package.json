@@ -19,9 +19,13 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "docker:build": "docker build -t mcp-plane-local .",
     "docker:run": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ~/.mcp-plane-local:/root/.mcp-plane-local -p 9143:9143 -p 9144:9144 -p 9145:9145 mcp-plane-local",
-    "smoke": "./scripts/smoke-test.sh"
+    "smoke": "./scripts/smoke-test.sh",
+    "smoke:quick": "SKIP_E2E=true ./scripts/smoke-test.sh",
+    "smoke:fresh": "FRESH_DB=true ./scripts/smoke-test.sh"
   },
   "bin": {
     "mcp-plane-local": "dist/launcher.js"
@@ -39,6 +43,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.2",
+    "@playwright/test": "^1.57.0",
     "@types/node": "^22.10.1",
     "@vitest/coverage-v8": "^2.1.4",
     "husky": "^9.0.10",

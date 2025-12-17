@@ -9,3 +9,5 @@ coverage/
 
 # Local environment
 .DS_Store
+test-results/
+.playwright-mcp/
