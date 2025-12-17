@@ -1,16 +1,17 @@
 #!/bin/bash
-# Smoke test script - builds, starts Plane, and optionally runs E2E tests
+# Smoke test script - builds, starts Plane, and runs E2E/smoke tests
 #
 # Environment variables:
 #   SKIP_E2E=true   - Skip E2E tests, just open browser (quick mode)
 #   FRESH_DB=true   - Wipe database volumes for fresh instance setup
+#   HEADED=true     - Run tests with visible browser (default: true)
 #   FRONTEND_PORT   - Port for Plane frontend (default: 9144)
 #   TIMEOUT         - Health check timeout in seconds (default: 120)
 #
 # Usage:
-#   npm run smoke        # Full E2E test with fresh DB
+#   npm run smoke        # Full smoke test (setup + issue creation)
 #   npm run smoke:quick  # Quick mode: just start and open browser
-#   npm run smoke:fresh  # Full E2E with guaranteed fresh DB
+#   npm run smoke:fresh  # Full smoke test with fresh DB
 
 set -e
 
@@ -19,12 +20,14 @@ FRONTEND_URL="http://localhost:$FRONTEND_PORT"
 TIMEOUT=${TIMEOUT:-120}
 SKIP_E2E=${SKIP_E2E:-false}
 FRESH_DB=${FRESH_DB:-false}
+HEADED=${HEADED:-true}
 COMPOSE_FILE="$HOME/.mcp-plane-local/docker/compose.yaml"
 
 echo "=== MCP Plane Local Smoke Test ==="
 echo ""
-echo "Mode: $([ "$SKIP_E2E" = "true" ] && echo "Quick (skip E2E)" || echo "Full E2E")"
+echo "Mode: $([ "$SKIP_E2E" = "true" ] && echo "Quick (skip tests)" || echo "Full smoke test")"
 echo "Fresh DB: $FRESH_DB"
+echo "Headed browser: $HEADED"
 echo ""
 
 # Function to cleanup on exit
@@ -85,6 +88,12 @@ done
 echo ""
 echo "      Frontend ready!"
 
+# For fresh DB, wait extra time for migrations to complete
+if [ "$FRESH_DB" = "true" ]; then
+    echo "      Waiting 60s for database migrations on fresh instance..."
+    sleep 60
+fi
+
 # 5. Run E2E tests OR open browser
 if [ "$SKIP_E2E" = "true" ]; then
     echo "[5/6] Skipping E2E tests (quick mode)"
@@ -108,7 +117,7 @@ if [ "$SKIP_E2E" = "true" ]; then
     # Wait for launcher (blocks until Ctrl+C)
     wait $LAUNCHER_PID
 else
-    echo "[5/6] Running E2E tests..."
+    echo "[5/7] Running tests..."
 
     # Install Playwright browsers if needed (first run)
     if ! npx playwright install --dry-run chromium &>/dev/null; then
@@ -116,22 +125,59 @@ else
         npx playwright install chromium
     fi
 
-    # Run E2E tests
-    E2E_RESULT=0
-    npm run test:e2e || E2E_RESULT=$?
+    # Build headed flag
+    HEADED_FLAG=""
+    if [ "$HEADED" = "true" ]; then
+        HEADED_FLAG="--headed"
+    fi
 
-    echo "[6/6] E2E tests completed."
+    # Create test-results directory
+    mkdir -p test-results
+
+    # Run setup tests first (instance setup + account creation)
+    echo "      Running setup tests..."
+    SETUP_RESULT=0
+    npx playwright test e2e/setup.spec.ts $HEADED_FLAG || SETUP_RESULT=$?
+
+    if [ $SETUP_RESULT -ne 0 ]; then
+        echo "      Setup tests failed with exit code: $SETUP_RESULT"
+        # Continue anyway - setup may have partially succeeded
+    fi
+
+    # Run smoke tests (login + create issue)
+    echo "      Running smoke tests..."
+    SMOKE_RESULT=0
+    npx playwright test e2e/smoke.spec.ts $HEADED_FLAG || SMOKE_RESULT=$?
+
+    echo "[6/7] Tests completed."
+    echo ""
+
+    # Show results
+    if [ $SETUP_RESULT -eq 0 ] && [ $SMOKE_RESULT -eq 0 ]; then
+        echo "=== Smoke Test PASSED ==="
+    else
+        echo "=== Smoke Test completed with issues ==="
+        [ $SETUP_RESULT -ne 0 ] && echo "  - Setup tests: FAILED (exit $SETUP_RESULT)"
+        [ $SMOKE_RESULT -ne 0 ] && echo "  - Smoke tests: FAILED (exit $SMOKE_RESULT)"
+    fi
+
+    echo ""
+    echo "Plane UI: $FRONTEND_URL"
+    echo "MCP port: 9143"
+    echo ""
+
+    # Step 7: Wait for user confirmation before cleanup
+    echo "[7/7] Waiting for confirmation..."
+    echo ""
+    echo "Press Enter to stop Plane and cleanup, or Ctrl+C to keep running."
+    read -r
 
     # Stop the launcher
     kill $LAUNCHER_PID 2>/dev/null || true
     LAUNCHER_PID=""
 
-    echo ""
-    if [ $E2E_RESULT -eq 0 ]; then
-        echo "=== Smoke Test PASSED ==="
-    else
-        echo "=== Smoke Test FAILED ==="
-        echo "E2E tests failed with exit code: $E2E_RESULT"
-        exit $E2E_RESULT
+    # Exit with appropriate code
+    if [ $SETUP_RESULT -ne 0 ] || [ $SMOKE_RESULT -ne 0 ]; then
+        exit 1
     fi
 fi
