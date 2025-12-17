@@ -49,11 +49,12 @@ describe("docker lifecycle", () => {
     rmSync(home, { recursive: true, force: true });
   });
 
-  it("reuses running backend when healthy", async () => {
+  it("reuses running container when healthy", async () => {
     const home = makeHome();
     execMock.mockImplementation((_cmd, args, cb) => {
       const a = args as string[];
-      const stdout = a.includes("ps") ? "plane-singleton-backend\n" : "";
+      // AIO uses single container named "plane-singleton"
+      const stdout = a.includes("ps") ? "plane-singleton\n" : "";
       cb(null, stdout, "");
     });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
@@ -96,8 +97,10 @@ describe("docker lifecycle", () => {
     const composeFile = join(home, ".mcp-plane-local", "docker", "compose.yaml");
     expect(existsSync(composeFile)).toBe(true);
     const content = readFileSync(composeFile, "utf8");
-    expect(content).toContain(`${config.backendPort}:8000`);
-    expect(content).toContain(`${config.frontendPort}:3000`);
+    // AIO image maps frontend port to internal port 80
+    expect(content).toContain(`${config.frontendPort}:80`);
+    expect(content).toContain("plane-aio-community");
+    expect(content).toContain(config.containerName);
 
     rmSync(home, { recursive: true, force: true });
   });

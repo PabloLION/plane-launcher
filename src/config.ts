@@ -10,11 +10,13 @@ import type { LauncherConfig, ProfileOverrides, ResolvedLauncherConfig } from ".
 
 const DEFAULT_CONTAINER_NAME = "plane-singleton";
 const DEFAULT_FRONTEND_PORT = 9144;
-const DEFAULT_BACKEND_PORT = 9145;
+// With AIO image, backend API is served on the same port as frontend
+const DEFAULT_BACKEND_PORT = DEFAULT_FRONTEND_PORT;
 const DEFAULT_MCP_PORT = 9143;
 const DEFAULT_FRONTEND_URL = `http://localhost:${DEFAULT_FRONTEND_PORT}`;
-const DEFAULT_BACKEND_URL = `http://localhost:${DEFAULT_BACKEND_PORT}`;
-const DEFAULT_IMAGE_TAG = "latest";
+// AIO serves API on same port as frontend
+const DEFAULT_BACKEND_URL = DEFAULT_FRONTEND_URL;
+const DEFAULT_IMAGE_TAG = "stable";
 const DEFAULT_HEALTH_TIMEOUT_SECONDS = 60;
 const CONFIG_HOME = join(homedir(), ".mcp-plane-local");
 const DEFAULT_CONFIG_PATH = join(CONFIG_HOME, "config.toml");
@@ -203,7 +205,8 @@ function readEnvConfig(): PartialConfig {
 
 function finalizeConfig(partial: LauncherConfig): ResolvedLauncherConfig {
   const backendUrl = trimTrailingSlash(partial.backendUrl);
-  const readinessUrl = `${backendUrl}/api/health`;
+  // AIO serves frontend on root, check if page loads for health
+  const readinessUrl = `${backendUrl}/`;
   const readinessTimeoutMs = partial.healthTimeoutSeconds * 1000;
 
   const env: Record<string, string> = {

@@ -21,8 +21,10 @@ describe("config resolution", () => {
 
     expect(result.mcpPort).toBe(9143);
     expect(result.frontendPort).toBe(9144);
-    expect(result.backendPort).toBe(9145);
-    expect(result.readinessUrl.endsWith("/api/health")).toBe(true);
+    // AIO image serves backend on same port as frontend
+    expect(result.backendPort).toBe(9144);
+    // Health check uses root URL for AIO setup
+    expect(result.readinessUrl.endsWith("/")).toBe(true);
     expect(result.mcpEnv.PLANE_API_HOST_URL).toBe(result.backendUrl);
   });
 
