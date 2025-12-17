@@ -14,7 +14,7 @@
 3. Ensure filesystem prerequisites (config directory, error directory).
 4. Inspect Docker for an existing Plane stack (`docker ps` filtered by `container_name`).
 5. If needed, render a compose template and call `docker compose up -d` with port overrides.
-6. Poll `backend_url`/`/api/health` until ready or timeout (Node 22 `fetch`).
+6. Poll `backend_url`/`/` (root URL) until ready or timeout (Node 22 `fetch`).
 7. Launch `@makeplane/plane-mcp-server` as a foreground child process with derived env.
 8. Relay signals/exit codes, writing a structured JSON error file under `log_dir` on fatal exits.
 
@@ -45,16 +45,28 @@ Supporting assets:
 
 - `container_name`: default `"plane-singleton"`.
 - `frontend_url`: default `"http://localhost:9144"` (log-friendly).
-- `backend_url`: default `"http://localhost:9145"`.
+- `backend_url`: default `"http://localhost:9144"` (same port as frontend with AIO image).
 - `frontend_port`: default `9144`.
-- `backend_port`: default `9145`.
-- `mcp_port`: default `9143`.
-- `image_tag`: default `"latest"`.
+- `backend_port`: default `9144` (AIO serves both frontend and API on same port).
+- `mcp_port`: default `9143` (see "MCP Port 9143" note below).
+- `image_tag`: default `"stable"`.
 - `health_timeout`: seconds (default `60`).
 - `skip_start`: boolean (default `false`).
 - `log_dir`: default `~/.mcp-plane-local/errors`.
 - `config_path`: resolved path to TOML file (default `~/.mcp-plane-local/config.toml`).
 - `workspace_slug`, `api_key`: optional secrets pulled from env or config file (needed for MCP env).
+- `profile`: optional profile name to load from `[profile.*]` sections in config file.
+
+### MCP Port 9143 Note
+
+The `mcp_port` configuration exists but is **currently unused**. The `@makeplane/plane-mcp-server`
+communicates via **stdio** (standard input/output), which is the standard MCP transport for local
+tools. The port is passed as `MCP_PORT` environment variable but has no effect in the current
+implementation.
+
+This configuration is preserved as a placeholder for potential future support of **Streamable HTTP
+transport**, an alternative MCP transport method for remote scenarios. If/when the MCP server adds
+HTTP transport support, this port would specify where the server listens for HTTP connections.
 
 Internally we expose:
 
@@ -77,24 +89,35 @@ actionable messages and `code="E_CONFIG_INVALID"`.
 
 ## 5. Docker Lifecycle Strategy
 
-- **Inspection:** Use `docker ps --filter name=<container_name>` to detect the
-  stack. For more detailed status we may call `docker inspect` and parse JSON.
+### Container Architecture
+
+The launcher uses **plane-aio-community** (All-In-One) image which bundles all Plane services
+(web, API, worker, beat) into a single container. However, Plane still requires external
+infrastructure services. The full stack consists of 5 containers:
+
+| Container | Image | Purpose |
+| --------- | ----- | ------- |
+| `plane-singleton` | `makeplane/plane-aio-community:stable` | Plane application (serves frontend and API on port 80) |
+| `plane-singleton-db` | `postgres:15.7-alpine` | PostgreSQL database |
+| `plane-singleton-redis` | `valkey/valkey:7.2.11-alpine` | Redis-compatible cache (Valkey) |
+| `plane-singleton-mq` | `rabbitmq:3.13.6-management-alpine` | Message queue for async tasks |
+| `plane-singleton-minio` | `minio/minio:latest` | S3-compatible object storage |
+
+### Lifecycle Operations
+
+- **Inspection:** Use `docker ps --filter name=<container_name>` to detect the main Plane container.
 - **Start:** When containers are missing or `skip_start` is false, run
-  `docker compose -f <temp-compose> up -d`. The compose file references
-  official Plane images and maps `frontend_port`, `backend_port`, and internal
-  service ports. The template embeds sensible defaults for Postgres, Redis,
-  MinIO, and Celery, mirroring Plane’s upstream docker-compose configuration.
+  `docker compose -f <compose-path> up -d`. The compose file defines all 5 services with
+  health checks and proper dependency ordering (infrastructure must be healthy before Plane starts).
 - **Reuse:** If containers already exist and are running, skip start and log
-  “Reusing Plane containers”.
-- **Health:** After a start, call the readiness module to poll the backend. On
-  timeout, emit a structured error (`code="E_HEALTH_TIMEOUT"`,
-  `retryable=true`).
-- **Cleanup:** The launcher never tears down the containers automatically;
+  "Reusing Plane containers".
+- **Health:** After a start, poll the frontend URL (`/`) until it responds with HTTP 200.
+  On timeout, emit a structured error (`code="E_HEALTH_TIMEOUT"`, `retryable=true`).
+- **Cleanup:** The launcher never tears down containers automatically;
   users stop them via `docker compose down` manually if desired.
 
-To avoid shipping a static compose file per user, the launcher writes the
-rendered template to a cache directory (e.g., `~/.mcp-plane-local/compose.yaml`)
-before invoking Docker. This allows users to inspect or tweak if needed.
+The launcher writes the rendered compose file to `~/.mcp-plane-local/docker/compose.yaml`
+before invoking Docker. This allows users to inspect or customize if needed.
 
 ## 6. MCP Integration
 
@@ -110,6 +133,37 @@ before invoking Docker. This allows users to inspect or tweak if needed.
   child process, ensuring graceful shutdown.
 - Non-zero exits from the MCP process bubble up as fatal errors and trigger
   error-file creation.
+
+### MCP Server Tool Architecture
+
+The `@makeplane/plane-mcp-server` exposes 36 tools for managing Plane resources. Key architectural
+decisions affecting how agents interact with it:
+
+**Stateless project context:** The MCP server maintains no "current project" state. Every tool call
+that operates on project-scoped resources requires an explicit `project_id` parameter (UUID format).
+
+| Scope | Configuration | Persistence |
+|-------|---------------|-------------|
+| Workspace | `PLANE_WORKSPACE_SLUG` env var | Set once at startup |
+| Project | `project_id` parameter | Per-call, no state |
+
+**Tool categories:**
+
+- User & Projects (3 tools): `get_user`, `get_projects`, `create_project`
+- Issues (6 tools): CRUD + comments, require `project_id`
+- States, Labels, Issue Types (5 each): Project metadata, require `project_id`
+- Modules & Cycles (5 each): Planning containers, require `project_id`
+- Module/Cycle Issues (3 each): Link issues to modules/cycles
+- Work Logs (5 tools): Time tracking
+
+**Implications for agents:**
+
+1. Agents must discover project UUIDs via `get_projects` or be told upfront
+2. Every operation requires passing the project UUID explicitly
+3. Exception: `get_issue_using_readable_identifier` accepts human-readable IDs like "PROJ-123"
+
+**Future enhancement:** Path-to-project mapping could allow automatic project discovery based on
+the current working directory (see backlog).
 
 ## 7. Error Handling & Observability
 
