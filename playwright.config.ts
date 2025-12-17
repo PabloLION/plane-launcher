@@ -15,12 +15,12 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: "on-first-retry",
     screenshot: "only-on-failure",
-    colorScheme: "dark",
+    colorScheme: "no-preference",
   },
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], colorScheme: "dark" },
+      use: { ...devices["Desktop Chrome"], colorScheme: "no-preference" },
     },
   ],
 });
