@@ -1,0 +1,204 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { expect, test } from "@playwright/test";
+
+/**
+ * MCP Integration Tests
+ *
+ * These tests verify that the MCP server can connect to a running Plane instance
+ * and execute tools correctly.
+ *
+ * Prerequisites:
+ * - Plane must be running (via Docker AIO)
+ * - PLANE_API_KEY environment variable must be set
+ * - PLANE_WORKSPACE_SLUG environment variable must be set (default: "smoke-test")
+ *
+ * The tests use the official MCP SDK to connect to @makeplane/plane-mcp-server
+ * as a mock client, NOT an actual AI agent.
+ */
+
+const PLANE_API_URL = process.env.PLANE_API_URL ?? "http://localhost:9144";
+const PLANE_API_KEY = process.env.PLANE_API_KEY;
+const PLANE_WORKSPACE_SLUG = process.env.PLANE_WORKSPACE_SLUG ?? "smoke-test";
+
+// Skip all MCP tests if no API key is configured
+const skipMcpTests = !PLANE_API_KEY;
+
+test.describe("MCP Server Integration", () => {
+  test.skip(skipMcpTests, "PLANE_API_KEY not set - skipping MCP tests");
+
+  let client: Client;
+  let transport: StdioClientTransport;
+
+  test.beforeAll(async () => {
+    if (skipMcpTests) return;
+
+    // Create transport to spawn the MCP server
+    transport = new StdioClientTransport({
+      command: "npx",
+      args: ["-y", "@makeplane/plane-mcp-server"],
+      env: {
+        ...process.env,
+        PLANE_API_URL,
+        PLANE_API_KEY: PLANE_API_KEY ?? "",
+        PLANE_WORKSPACE_SLUG,
+      },
+      stderr: "pipe", // Capture stderr for debugging
+    });
+
+    // Create MCP client
+    client = new Client({ name: "mcp-test-client", version: "1.0.0" }, { capabilities: {} });
+
+    // Connect to the server
+    await client.connect(transport);
+  });
+
+  test.afterAll(async () => {
+    if (client) {
+      await transport?.close();
+    }
+  });
+
+  test("should connect and list available tools", async () => {
+    const result = await client.listTools();
+
+    expect(result.tools).toBeDefined();
+    expect(result.tools.length).toBeGreaterThan(0);
+
+    // Verify some expected tools exist
+    const toolNames = result.tools.map((t) => t.name);
+    expect(toolNames).toContain("get_user");
+    expect(toolNames).toContain("get_projects");
+    expect(toolNames).toContain("create_issue");
+
+    console.log(`Found ${result.tools.length} MCP tools`);
+  });
+
+  test("should get current user info", async () => {
+    const result = await client.callTool({
+      name: "get_user",
+      arguments: {},
+    });
+
+    expect(result.content).toBeDefined();
+    expect(result.isError).not.toBe(true);
+
+    // Parse the result - MCP returns content array with text
+    const content = result.content as Array<{ type: string; text?: string }>;
+    expect(content.length).toBeGreaterThan(0);
+    expect(content[0].type).toBe("text");
+
+    console.log("User info retrieved successfully");
+  });
+
+  test("should list projects", async () => {
+    const result = await client.callTool({
+      name: "get_projects",
+      arguments: {},
+    });
+
+    expect(result.content).toBeDefined();
+    expect(result.isError).not.toBe(true);
+
+    const content = result.content as Array<{ type: string; text?: string }>;
+    expect(content.length).toBeGreaterThan(0);
+
+    // Parse the JSON response
+    const projectsData = JSON.parse(content[0].text ?? "{}");
+    console.log(`Found ${projectsData.results?.length ?? 0} projects`);
+  });
+
+  test("should create and retrieve an issue", async () => {
+    // First, get a project to create the issue in
+    const projectsResult = await client.callTool({
+      name: "get_projects",
+      arguments: {},
+    });
+
+    const projectsContent = projectsResult.content as Array<{ type: string; text?: string }>;
+    const projectsData = JSON.parse(projectsContent[0].text ?? "{}");
+
+    // Skip if no projects exist
+    if (!projectsData.results || projectsData.results.length === 0) {
+      test.skip(true, "No projects available - skipping issue creation test");
+      return;
+    }
+
+    const projectId = projectsData.results[0].id;
+    const testIssueTitle = `MCP Integration Test - ${Date.now()}`;
+
+    // Create an issue
+    const createResult = await client.callTool({
+      name: "create_issue",
+      arguments: {
+        project_id: projectId,
+        name: testIssueTitle,
+        description_html: "<p>This issue was created by the MCP integration test.</p>",
+      },
+    });
+
+    expect(createResult.isError).not.toBe(true);
+
+    const createContent = createResult.content as Array<{ type: string; text?: string }>;
+    const createdIssue = JSON.parse(createContent[0].text ?? "{}");
+
+    expect(createdIssue.id).toBeDefined();
+    expect(createdIssue.name).toBe(testIssueTitle);
+
+    console.log(`Created issue: ${createdIssue.sequence_id} - ${createdIssue.name}`);
+
+    // Verify we can retrieve the issue by readable identifier
+    if (createdIssue.project__identifier && createdIssue.sequence_id) {
+      const getResult = await client.callTool({
+        name: "get_issue_using_readable_identifier",
+        arguments: {
+          project_identifier: createdIssue.project__identifier,
+          issue_identifier: String(createdIssue.sequence_id),
+        },
+      });
+
+      expect(getResult.isError).not.toBe(true);
+
+      const getContent = getResult.content as Array<{ type: string; text?: string }>;
+      const retrievedIssue = JSON.parse(getContent[0].text ?? "{}");
+
+      expect(retrievedIssue.name).toBe(testIssueTitle);
+      console.log("Issue retrieved successfully via readable identifier");
+    }
+  });
+});
+
+test.describe("MCP Server Health", () => {
+  test("should verify MCP server can be spawned", async () => {
+    // This test just verifies the server starts - doesn't need API key
+    const transport = new StdioClientTransport({
+      command: "npx",
+      args: ["-y", "@makeplane/plane-mcp-server"],
+      env: {
+        ...process.env,
+        // Use dummy values - server should still initialize
+        PLANE_API_URL: "http://localhost:9144",
+        PLANE_API_KEY: "test-key",
+        PLANE_WORKSPACE_SLUG: "test",
+      },
+      stderr: "pipe",
+    });
+
+    const client = new Client(
+      { name: "health-check-client", version: "1.0.0" },
+      { capabilities: {} },
+    );
+
+    try {
+      // Just verify we can connect and list tools
+      await client.connect(transport);
+
+      const result = await client.listTools();
+      expect(result.tools.length).toBeGreaterThan(0);
+
+      console.log("MCP server spawned and responded successfully");
+    } finally {
+      await transport.close();
+    }
+  });
+});

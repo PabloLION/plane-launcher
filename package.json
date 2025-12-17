@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.2",
+    "@modelcontextprotocol/sdk": "^1.25.1",
     "@playwright/test": "^1.57.0",
     "@types/node": "^22.10.1",
     "@vitest/coverage-v8": "^2.1.4",
