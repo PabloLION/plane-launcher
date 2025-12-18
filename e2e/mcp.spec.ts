@@ -144,14 +144,25 @@ test.describe("MCP Server Integration", () => {
     });
 
     expect(result.content).toBeDefined();
-    expect(result.isError).not.toBe(true);
 
+    // Log full response for debugging
     const content = result.content as Array<{ type: string; text?: string }>;
+    console.log("MCP get_projects response:", content[0]?.text?.substring(0, 500));
+
+    if (result.isError) {
+      console.error("MCP tool error:", content[0]?.text);
+    }
+
+    expect(result.isError).not.toBe(true);
     expect(content.length).toBeGreaterThan(0);
 
-    // Parse the JSON response
-    const projectsData = JSON.parse(content[0].text ?? "{}");
-    console.log(`Found ${projectsData.results?.length ?? 0} projects`);
+    // Parse the JSON response - handle both array and object formats
+    const responseText = content[0].text ?? "[]";
+    const projectsData = JSON.parse(responseText);
+    const projectCount = Array.isArray(projectsData)
+      ? projectsData.length
+      : (projectsData.results?.length ?? 0);
+    console.log(`Found ${projectCount} projects`);
   });
 
   test("should create and retrieve an issue", async () => {
@@ -162,26 +173,39 @@ test.describe("MCP Server Integration", () => {
     });
 
     const projectsContent = projectsResult.content as Array<{ type: string; text?: string }>;
-    const projectsData = JSON.parse(projectsContent[0].text ?? "{}");
+    const responseText = projectsContent[0].text ?? "[]";
+    const projectsData = JSON.parse(responseText);
+
+    // Handle both array and object formats
+    const projects = Array.isArray(projectsData) ? projectsData : (projectsData.results ?? []);
 
     // Skip if no projects exist
-    if (!projectsData.results || projectsData.results.length === 0) {
+    if (projects.length === 0) {
       test.skip(true, "No projects available - skipping issue creation test");
       return;
     }
 
-    const projectId = projectsData.results[0].id;
+    const projectId = projects[0].id;
     const testIssueTitle = `MCP Integration Test - ${Date.now()}`;
 
-    // Create an issue
+    // Create an issue - MCP expects issue_data wrapper
+    console.log(`Creating issue in project ${projectId}`);
     const createResult = await client.callTool({
       name: "create_issue",
       arguments: {
         project_id: projectId,
-        name: testIssueTitle,
-        description_html: "<p>This issue was created by the MCP integration test.</p>",
+        issue_data: {
+          name: testIssueTitle,
+          description_html: "<p>This issue was created by the MCP integration test.</p>",
+        },
       },
     });
+
+    // Log error details if present
+    if (createResult.isError) {
+      const errorContent = createResult.content as Array<{ type: string; text?: string }>;
+      console.error("MCP create_issue error:", errorContent[0]?.text);
+    }
 
     expect(createResult.isError).not.toBe(true);
 
