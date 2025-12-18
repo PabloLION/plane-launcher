@@ -1,4 +1,12 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { expect, test } from "@playwright/test";
+
+/**
+ * Path to store the API key for MCP tests.
+ * This file is created by the setup tests and read by MCP integration tests.
+ */
+const API_KEY_FILE = path.join(process.cwd(), ".env.test.local");
 
 /**
  * Test credentials for the Plane instance setup and account creation.
@@ -232,5 +240,140 @@ test.describe("Plane Health Check", () => {
 
     // If we get here, no valid state was found after all retries
     throw new Error("Could not find valid Plane page state after retries");
+  });
+});
+
+test.describe("Plane API Token Setup", () => {
+  test("should create API token for MCP tests", async ({ page }) => {
+    // First, ensure we're logged in by navigating to the home page
+    await page.goto("/");
+    await page.waitForLoadState("networkidle", { timeout: 60000 });
+
+    // Check if we need to log in first
+    // Look for common sign-in indicators: email input, "Welcome back", "Sign in", etc.
+    const emailInput = page.getByPlaceholder(/email|name@company/i).first();
+    const welcomeBackText = page.getByText(/welcome back/i);
+    const signInText = page.getByText(/sign in/i);
+
+    const hasEmailInput = await emailInput.isVisible().catch(() => false);
+    const hasWelcomeBack = await welcomeBackText.isVisible().catch(() => false);
+    const hasSignIn = await signInText.isVisible().catch(() => false);
+    const isSignInPage = hasEmailInput || hasWelcomeBack || hasSignIn;
+
+    if (isSignInPage) {
+      // Log in with test credentials
+      // Use role-based selector for more reliable targeting
+      const emailField = page.getByRole("textbox", { name: /email/i });
+      await expect(emailField).toBeVisible({ timeout: 5000 });
+      await emailField.fill(TEST_USER.email);
+
+      // Wait for Continue button to be enabled and click
+      const continueBtn = page.getByRole("button", { name: /continue/i });
+      await expect(continueBtn).toBeEnabled({ timeout: 5000 });
+      await continueBtn.click();
+      await page.waitForLoadState("networkidle", { timeout: 30000 });
+
+      // Fill password
+      const passwordField = page.getByPlaceholder(/password/i).first();
+      await expect(passwordField).toBeVisible({ timeout: 10000 });
+      await passwordField.fill(TEST_USER.password);
+
+      // Click sign in/continue/go to workspace
+      const submitBtn = page
+        .getByRole("button", { name: /continue|sign in|go to workspace/i })
+        .first();
+      await expect(submitBtn).toBeEnabled({ timeout: 5000 });
+      await submitBtn.click();
+      await page.waitForLoadState("networkidle", { timeout: 30000 });
+    }
+
+    // Use the smoke-test workspace (created by smoke tests)
+    const workspaceSlug = "smoke-test";
+    console.log(`Using workspace slug: ${workspaceSlug}`);
+
+    // Navigate directly to API tokens page
+    await page.goto(`/${workspaceSlug}/settings/account/api-tokens/`);
+    await page.waitForLoadState("networkidle", { timeout: 30000 });
+
+    // Check if we already have a token (skip if exists)
+    const existingToken = page.getByRole("heading", {
+      name: "MCP Integration Test Token",
+      level: 5,
+    });
+    const hasExistingToken = await existingToken.isVisible().catch(() => false);
+
+    if (hasExistingToken) {
+      console.log("API token already exists - skipping creation");
+      // Check if we have the key saved
+      if (fs.existsSync(API_KEY_FILE)) {
+        const content = fs.readFileSync(API_KEY_FILE, "utf-8");
+        if (content.includes("PLANE_API_KEY=")) {
+          console.log("API key file exists - MCP tests can run");
+          return;
+        }
+      }
+      // Token exists but no saved key - we can't recover the key
+      // User would need to delete the token and re-run
+      console.log("Warning: Token exists but API key file not found. MCP tests may fail.");
+      console.log("To fix: Delete the token in Plane UI and re-run setup tests.");
+      return;
+    }
+
+    // Click "Add API token" button
+    const addTokenButton = page.getByRole("button", { name: /add.*token/i }).first();
+    await expect(addTokenButton).toBeVisible({ timeout: 10000 });
+    await addTokenButton.click();
+
+    // Wait for dialog to appear
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible({ timeout: 5000 });
+
+    // Fill in title
+    const titleInput = page.getByRole("textbox", { name: "Title" });
+    await titleInput.fill("MCP Integration Test Token");
+
+    // Toggle "Never expires"
+    const neverExpiresSwitch = page.getByRole("switch");
+    await neverExpiresSwitch.click();
+
+    // Click "Generate token"
+    const generateButton = page.getByRole("button", { name: "Generate token" });
+    await generateButton.click();
+
+    // Wait for the token to be generated and displayed
+    const keyCreatedHeading = page.getByRole("heading", { name: "Key created" });
+    await expect(keyCreatedHeading).toBeVisible({ timeout: 10000 });
+
+    // Extract the token from the dialog
+    // The token is displayed in a button that can be clicked to copy
+    const tokenButton = page.getByRole("button", { name: /plane_api_/i });
+    const tokenText = await tokenButton.textContent();
+
+    // Extract just the token (remove any trailing icons/text)
+    const tokenMatch = tokenText?.match(/plane_api_[a-f0-9]+/);
+    const apiToken = tokenMatch?.[0];
+
+    expect(apiToken).toBeTruthy();
+    expect(apiToken).toMatch(/^plane_api_[a-f0-9]{32}$/);
+
+    console.log(`Generated API token: ${apiToken?.substring(0, 20)}...`);
+
+    // Save the token to file for MCP tests
+    // Note: MCP server uses PLANE_API_HOST_URL (not PLANE_API_URL)
+    const envContent = `# Generated by E2E setup tests - do not commit
+PLANE_API_KEY=${apiToken}
+PLANE_WORKSPACE_SLUG=${workspaceSlug}
+PLANE_API_HOST_URL=http://localhost:9144
+`;
+    fs.writeFileSync(API_KEY_FILE, envContent);
+    console.log(`API key saved to ${API_KEY_FILE}`);
+
+    // Close the dialog
+    const closeButton = page.getByRole("button", { name: "Close" });
+    await closeButton.click();
+
+    // Verify the token appears in the list
+    const tokenInList = page.getByRole("heading", { name: "MCP Integration Test Token", level: 5 });
+    await expect(tokenInList).toBeVisible({ timeout: 5000 });
   });
 });

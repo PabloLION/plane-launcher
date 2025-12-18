@@ -1,3 +1,5 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { expect, test } from "@playwright/test";
@@ -10,16 +12,53 @@ import { expect, test } from "@playwright/test";
  *
  * Prerequisites:
  * - Plane must be running (via Docker AIO)
- * - PLANE_API_KEY environment variable must be set
- * - PLANE_WORKSPACE_SLUG environment variable must be set (default: "smoke-test")
+ * - API key must be available (either via env var or .env.test.local file)
+ * - Workspace must exist (created by setup tests)
  *
  * The tests use the official MCP SDK to connect to @makeplane/plane-mcp-server
  * as a mock client, NOT an actual AI agent.
  */
 
-const PLANE_API_URL = process.env.PLANE_API_URL ?? "http://localhost:9144";
-const PLANE_API_KEY = process.env.PLANE_API_KEY;
-const PLANE_WORKSPACE_SLUG = process.env.PLANE_WORKSPACE_SLUG ?? "smoke-test";
+/**
+ * Load environment variables from .env.test.local file if it exists.
+ * This file is created by the setup tests with the API key.
+ */
+function loadEnvFile(): Record<string, string> {
+  const envFile = path.join(process.cwd(), ".env.test.local");
+  const env: Record<string, string> = {};
+
+  if (fs.existsSync(envFile)) {
+    const content = fs.readFileSync(envFile, "utf-8");
+    for (const line of content.split("\n")) {
+      // Skip comments and empty lines
+      if (line.startsWith("#") || !line.trim()) continue;
+      const [key, ...valueParts] = line.split("=");
+      if (key && valueParts.length > 0) {
+        env[key.trim()] = valueParts.join("=").trim();
+      }
+    }
+  }
+
+  return env;
+}
+
+const envFromFile = loadEnvFile();
+
+// MCP server uses PLANE_API_HOST_URL (not PLANE_API_URL)
+const PLANE_API_HOST_URL =
+  process.env.PLANE_API_HOST_URL ?? envFromFile.PLANE_API_HOST_URL ?? "http://localhost:9144";
+const PLANE_API_KEY = process.env.PLANE_API_KEY ?? envFromFile.PLANE_API_KEY;
+const PLANE_WORKSPACE_SLUG =
+  process.env.PLANE_WORKSPACE_SLUG ?? envFromFile.PLANE_WORKSPACE_SLUG ?? "smoke-test";
+
+// Log configuration for debugging
+console.log("MCP Test Configuration:");
+console.log(`  PLANE_API_HOST_URL: ${PLANE_API_HOST_URL}`);
+console.log(
+  `  PLANE_API_KEY: ${PLANE_API_KEY ? `${PLANE_API_KEY.substring(0, 15)}...` : "NOT SET"}`,
+);
+console.log(`  PLANE_WORKSPACE_SLUG: ${PLANE_WORKSPACE_SLUG}`);
+console.log(`  Loaded from file: ${Object.keys(envFromFile).length > 0 ? "yes" : "no"}`);
 
 // Skip all MCP tests if no API key is configured
 const skipMcpTests = !PLANE_API_KEY;
@@ -39,7 +78,7 @@ test.describe("MCP Server Integration", () => {
       args: ["-y", "@makeplane/plane-mcp-server"],
       env: {
         ...process.env,
-        PLANE_API_URL,
+        PLANE_API_HOST_URL,
         PLANE_API_KEY: PLANE_API_KEY ?? "",
         PLANE_WORKSPACE_SLUG,
       },
@@ -81,6 +120,13 @@ test.describe("MCP Server Integration", () => {
     });
 
     expect(result.content).toBeDefined();
+
+    // Log error details if present
+    if (result.isError) {
+      const content = result.content as Array<{ type: string; text?: string }>;
+      console.error("MCP tool error:", content[0]?.text);
+    }
+
     expect(result.isError).not.toBe(true);
 
     // Parse the result - MCP returns content array with text
