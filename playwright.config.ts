@@ -4,7 +4,7 @@ const FRONTEND_PORT = process.env.FRONTEND_PORT ?? "9144";
 const BASE_URL = `http://localhost:${FRONTEND_PORT}`;
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./tests",
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

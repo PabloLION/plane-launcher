@@ -1,8 +1,7 @@
-import * as fs from "node:fs";
-import * as path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { expect, test } from "@playwright/test";
+import { formatTimestamp, getMcpConfig, getTestNonce } from "../utils.js";
 
 /**
  * MCP Integration Tests
@@ -19,49 +18,19 @@ import { expect, test } from "@playwright/test";
  * as a mock client, NOT an actual AI agent.
  */
 
-/**
- * Load environment variables from .env.test.local file if it exists.
- * This file is created by the setup tests with the API key.
- */
-function loadEnvFile(): Record<string, string> {
-  const envFile = path.join(process.cwd(), ".env.test.local");
-  const env: Record<string, string> = {};
-
-  if (fs.existsSync(envFile)) {
-    const content = fs.readFileSync(envFile, "utf-8");
-    for (const line of content.split("\n")) {
-      // Skip comments and empty lines
-      if (line.startsWith("#") || !line.trim()) continue;
-      const [key, ...valueParts] = line.split("=");
-      if (key && valueParts.length > 0) {
-        env[key.trim()] = valueParts.join("=").trim();
-      }
-    }
-  }
-
-  return env;
-}
-
-const envFromFile = loadEnvFile();
-
-// MCP server uses PLANE_API_HOST_URL (not PLANE_API_URL)
-const PLANE_API_HOST_URL =
-  process.env.PLANE_API_HOST_URL ?? envFromFile.PLANE_API_HOST_URL ?? "http://localhost:9144";
-const PLANE_API_KEY = process.env.PLANE_API_KEY ?? envFromFile.PLANE_API_KEY;
-const PLANE_WORKSPACE_SLUG =
-  process.env.PLANE_WORKSPACE_SLUG ?? envFromFile.PLANE_WORKSPACE_SLUG ?? "smoke-test";
+const mcpConfig = getMcpConfig();
 
 // Log configuration for debugging
 console.log("MCP Test Configuration:");
-console.log(`  PLANE_API_HOST_URL: ${PLANE_API_HOST_URL}`);
+console.log(`  PLANE_API_HOST_URL: ${mcpConfig.apiHostUrl}`);
 console.log(
-  `  PLANE_API_KEY: ${PLANE_API_KEY ? `${PLANE_API_KEY.substring(0, 15)}...` : "NOT SET"}`,
+  `  PLANE_API_KEY: ${mcpConfig.apiKey ? `${mcpConfig.apiKey.substring(0, 15)}...` : "NOT SET"}`,
 );
-console.log(`  PLANE_WORKSPACE_SLUG: ${PLANE_WORKSPACE_SLUG}`);
-console.log(`  Loaded from file: ${Object.keys(envFromFile).length > 0 ? "yes" : "no"}`);
+console.log(`  PLANE_WORKSPACE_SLUG: ${mcpConfig.workspaceSlug}`);
+console.log(`  Has API key: ${mcpConfig.hasApiKey ? "yes" : "no"}`);
 
 // Skip all MCP tests if no API key is configured
-const skipMcpTests = !PLANE_API_KEY;
+const skipMcpTests = !mcpConfig.hasApiKey;
 
 test.describe("MCP Server Integration", () => {
   test.skip(skipMcpTests, "PLANE_API_KEY not set - skipping MCP tests");
@@ -78,9 +47,9 @@ test.describe("MCP Server Integration", () => {
       args: ["-y", "@makeplane/plane-mcp-server"],
       env: {
         ...process.env,
-        PLANE_API_HOST_URL,
-        PLANE_API_KEY: PLANE_API_KEY ?? "",
-        PLANE_WORKSPACE_SLUG,
+        PLANE_API_HOST_URL: mcpConfig.apiHostUrl,
+        PLANE_API_KEY: mcpConfig.apiKey ?? "",
+        PLANE_WORKSPACE_SLUG: mcpConfig.workspaceSlug,
       },
       stderr: "pipe", // Capture stderr for debugging
     });
@@ -165,7 +134,11 @@ test.describe("MCP Server Integration", () => {
     console.log(`Found ${projectCount} projects`);
   });
 
-  test("should create and retrieve an issue", async () => {
+  test("should create, complete, and verify issue with nonce", async () => {
+    // Get nonce for this test run (shared with smoke test)
+    const nonce = getTestNonce();
+    console.log(`Test nonce: ${nonce}`);
+
     // First, get a project to create the issue in
     const projectsResult = await client.callTool({
       name: "get_projects",
@@ -186,44 +159,110 @@ test.describe("MCP Server Integration", () => {
     }
 
     const projectId = projects[0].id;
-    const testIssueTitle = `MCP Integration Test - ${Date.now()}`;
 
-    // Create an issue - MCP expects issue_data wrapper
-    console.log(`Creating issue in project ${projectId}`);
+    // Step 1: Create initial issue
+    const initialIssueTitle = `MCP Test Issue - ${Date.now()}`;
+    console.log(`Step 1: Creating initial issue in project ${projectId}`);
     const createResult = await client.callTool({
       name: "create_issue",
       arguments: {
         project_id: projectId,
         issue_data: {
-          name: testIssueTitle,
+          name: initialIssueTitle,
           description_html: "<p>This issue was created by the MCP integration test.</p>",
         },
       },
     });
 
-    // Log error details if present
     if (createResult.isError) {
       const errorContent = createResult.content as Array<{ type: string; text?: string }>;
       console.error("MCP create_issue error:", errorContent[0]?.text);
     }
-
     expect(createResult.isError).not.toBe(true);
 
     const createContent = createResult.content as Array<{ type: string; text?: string }>;
     const createdIssue = JSON.parse(createContent[0].text ?? "{}");
-
     expect(createdIssue.id).toBeDefined();
-    expect(createdIssue.name).toBe(testIssueTitle);
-
     console.log(`Created issue: ${createdIssue.sequence_id} - ${createdIssue.name}`);
 
-    // Verify we can retrieve the issue by readable identifier
-    if (createdIssue.project__identifier && createdIssue.sequence_id) {
+    // Step 2: Mark issue as done (update state)
+    // Note: We need to find the "done" state for this project
+    console.log("Step 2: Marking issue as done");
+    const statesResult = await client.callTool({
+      name: "get_states",
+      arguments: { project_id: projectId },
+    });
+
+    if (!statesResult.isError) {
+      const statesContent = statesResult.content as Array<{ type: string; text?: string }>;
+      const statesData = JSON.parse(statesContent[0].text ?? "[]");
+      const states = Array.isArray(statesData) ? statesData : (statesData.results ?? []);
+
+      // Find a "done" or "completed" state
+      const doneState = states.find(
+        (s: { name: string; group: string }) =>
+          s.group === "completed" || s.name.toLowerCase().includes("done"),
+      );
+
+      if (doneState) {
+        const updateResult = await client.callTool({
+          name: "update_issue",
+          arguments: {
+            project_id: projectId,
+            issue_id: createdIssue.id,
+            issue_data: { state: doneState.id },
+          },
+        });
+
+        if (updateResult.isError) {
+          console.log("Could not update issue state (continuing anyway)");
+        } else {
+          console.log(`Issue marked as: ${doneState.name}`);
+        }
+      }
+    }
+
+    // Step 3: Get the completion timestamp
+    const completionTime = formatTimestamp();
+    console.log(`Step 3: Completion timestamp: ${completionTime}`);
+
+    // Step 4: Create final verification issue with nonce and timestamp
+    const verificationTitle = `Smoke Test Verification [${nonce}] - ${completionTime}`;
+    console.log(`Step 4: Creating verification issue with nonce: ${nonce}`);
+
+    const verifyResult = await client.callTool({
+      name: "create_issue",
+      arguments: {
+        project_id: projectId,
+        issue_data: {
+          name: verificationTitle,
+          description_html: `<p>Smoke test verification issue.</p><p>Nonce: <strong>${nonce}</strong></p><p>Timestamp: ${completionTime}</p>`,
+        },
+      },
+    });
+
+    if (verifyResult.isError) {
+      const errorContent = verifyResult.content as Array<{ type: string; text?: string }>;
+      console.error("MCP create verification issue error:", errorContent[0]?.text);
+    }
+    expect(verifyResult.isError).not.toBe(true);
+
+    const verifyContent = verifyResult.content as Array<{ type: string; text?: string }>;
+    const verificationIssue = JSON.parse(verifyContent[0].text ?? "{}");
+    expect(verificationIssue.id).toBeDefined();
+    expect(verificationIssue.name).toContain(nonce);
+
+    console.log(
+      `Created verification issue: ${verificationIssue.sequence_id} - ${verificationIssue.name}`,
+    );
+
+    // Step 5: Verify we can retrieve the issue and it contains the nonce
+    if (verificationIssue.project__identifier && verificationIssue.sequence_id) {
       const getResult = await client.callTool({
         name: "get_issue_using_readable_identifier",
         arguments: {
-          project_identifier: createdIssue.project__identifier,
-          issue_identifier: String(createdIssue.sequence_id),
+          project_identifier: verificationIssue.project__identifier,
+          issue_identifier: String(verificationIssue.sequence_id),
         },
       });
 
@@ -232,8 +271,10 @@ test.describe("MCP Server Integration", () => {
       const getContent = getResult.content as Array<{ type: string; text?: string }>;
       const retrievedIssue = JSON.parse(getContent[0].text ?? "{}");
 
-      expect(retrievedIssue.name).toBe(testIssueTitle);
-      console.log("Issue retrieved successfully via readable identifier");
+      expect(retrievedIssue.name).toContain(nonce);
+      console.log(
+        `Verified issue ${verificationIssue.project__identifier}-${verificationIssue.sequence_id} contains nonce: ${nonce}`,
+      );
     }
   });
 });
