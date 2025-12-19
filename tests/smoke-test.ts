@@ -1,20 +1,20 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env tsx
 /**
  * Smoke test script - builds, starts Plane, and runs E2E/smoke tests
  *
  * This TypeScript version replaces smoke-test.sh for cross-platform compatibility.
  *
  * Environment variables:
+ *   FRESH_DB=true   - Wipe database volumes for fresh instance (default: true)
  *   SKIP_E2E=true   - Skip E2E tests, just open browser (quick mode)
- *   FRESH_DB=true   - Wipe database volumes for fresh instance setup
  *   HEADED=true     - Run tests with visible browser (default: true)
  *   FRONTEND_PORT   - Port for Plane frontend (default: 9144)
  *   TIMEOUT         - Health check timeout in seconds (default: 120)
  *
  * Usage:
- *   npm run smoke        # Full smoke test (setup + issue creation)
- *   npm run smoke:quick  # Quick mode: just start and open browser
- *   npm run smoke:fresh  # Full smoke test with fresh DB
+ *   npm run smoke         # Full smoke test with fresh DB (default)
+ *   npm run smoke:quick   # Quick mode: just start and open browser
+ *   npm run smoke:keep-db # Full smoke test, reuse existing database
  */
 
 import { type ChildProcess, exec, spawn } from "node:child_process";

@@ -23,9 +23,9 @@
     "test:e2e:ui": "playwright test --ui",
     "docker:build": "docker build -t mcp-plane-local .",
     "docker:run": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ~/.mcp-plane-local:/root/.mcp-plane-local -p 9143:9143 -p 9144:9144 -p 9145:9145 mcp-plane-local",
-    "smoke": "npx tsx scripts/smoke-test.ts",
-    "smoke:quick": "SKIP_E2E=true npx tsx scripts/smoke-test.ts",
-    "smoke:fresh": "FRESH_DB=true npx tsx scripts/smoke-test.ts"
+    "smoke": "FRESH_DB=true tsx tests/smoke-test.ts",
+    "smoke:quick": "SKIP_E2E=true tsx tests/smoke-test.ts",
+    "smoke:keep-db": "tsx tests/smoke-test.ts"
   },
   "bin": {
     "mcp-plane-local": "dist/launcher.js"
