@@ -27,7 +27,7 @@ npx mcp-plane-local --mcp-port 9200 --backend-port 9201 --frontend-port 9202
 
 - **Node.js 22+** (or use Docker image below)
 - **Docker Desktop** (v4.30+ recommended) or Docker Engine
-- Ports 9143-9145 available (or use `--*-port` flags to override)
+- Ports 9143-9144 available (or use `--*-port` flags to override)
 
 ## Docker Image
 
@@ -43,14 +43,13 @@ docker run --rm \
   -v ~/.mcp-plane-local:/root/.mcp-plane-local \
   -p 9143:9143 \
   -p 9144:9144 \
-  -p 9145:9145 \
   mcp-plane-local
 
 # Pass CLI arguments
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v ~/.mcp-plane-local:/root/.mcp-plane-local \
-  -p 9143:9143 -p 9144:9144 -p 9145:9145 \
+  -p 9143:9143 -p 9144:9144 \
   mcp-plane-local --profile staging
 
 # Use npm scripts
@@ -72,9 +71,11 @@ After the initial image pull, the launcher works fully offline.
 ### Pre-pull Images for Offline Use
 
 ```bash
-docker pull makeplane/plane-backend:latest
-docker pull makeplane/plane-frontend:latest
+docker pull makeplane/plane-aio-community:stable
 ```
+
+The launcher uses the all-in-one community image which bundles all Plane
+services.
 
 ### Offline Launch
 
@@ -119,9 +120,9 @@ Configuration follows precedence:
 | `-p, --profile` | Select a named profile | - |
 | `--container-name` | Docker container name prefix | `plane-singleton` |
 | `--frontend-port` | Host port for Plane UI | `9144` |
-| `--backend-port` | Host port for Plane API | `9145` |
+| `--backend-port` | Host port for Plane API | `9144` |
 | `--mcp-port` | Host port for MCP server | `9143` |
-| `--image-tag` | Plane Docker image tag | `latest` |
+| `--image-tag` | Plane Docker image tag | `stable` |
 | `--health-timeout` | Seconds to wait for Plane health | `60` |
 | `--skip-start` | Don't auto-start if health fails | `false` |
 | `--skip-health-check` | Skip health checks and Docker | `false` |
@@ -141,9 +142,9 @@ Create `~/.mcp-plane-local/config.toml`:
 ```toml
 container_name = "plane-singleton"
 frontend_port = 9144
-backend_port = 9145
+backend_port = 9144
 mcp_port = 9143
-image_tag = "latest"
+image_tag = "stable"
 health_timeout = 60
 skip_start = false
 skip_health_check = false
@@ -186,11 +187,11 @@ values into `[profile.default]` and use `--profile default`:
 
 ```toml
 # Before (top-level only)
-backend_url = "http://localhost:9145"
+backend_url = "http://localhost:9144"
 
 # After (with profiles)
 [profile.default]
-backend_url = "http://localhost:9145"
+backend_url = "http://localhost:9144"
 
 [profile.staging]
 backend_url = "http://staging.example.com:8000"
@@ -224,9 +225,9 @@ On fatal errors, structured JSON is written to `~/.mcp-plane-local/errors/`:
 ```json
 {
   "timestamp": "2025-10-20T10:22:33.900Z",
-  "message": "Port 9145 already in use",
+  "message": "Port 9144 already in use",
   "type": "startup",
-  "component": "backend",
+  "component": "launcher",
   "code": "E_PORT_CONFLICT",
   "retryable": false
 }
@@ -245,7 +246,7 @@ Start Docker Desktop or the Docker daemon.
 ### Port conflict
 
 ```text
-Port 9145 already in use
+Port 9144 already in use
 ```
 
 Use `--backend-port`, `--frontend-port`, or `--mcp-port` to override.
@@ -259,8 +260,7 @@ Failed to start Plane stack: ...
 Pre-pull images while online:
 
 ```bash
-docker pull makeplane/plane-backend:latest
-docker pull makeplane/plane-frontend:latest
+docker pull makeplane/plane-aio-community:stable
 ```
 
 ### Health timeout
@@ -272,8 +272,68 @@ Plane backend not healthy after 60s
 Increase timeout with `--health-timeout 120` or check Docker logs:
 
 ```bash
-docker logs plane-singleton-backend
+docker logs plane-singleton
 ```
+
+## MCP Client Configuration
+
+Configure your MCP client to connect to the launcher.
+
+### Claude Desktop
+
+Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
+
+```json
+{
+  "mcpServers": {
+    "plane": {
+      "command": "npx",
+      "args": ["mcp-plane-local"],
+      "env": {
+        "PLANE_API_KEY": "your-api-key",
+        "PLANE_WORKSPACE_SLUG": "your-workspace"
+      }
+    }
+  }
+}
+```
+
+### Cursor
+
+Add to your Cursor MCP settings (Settings → MCP):
+
+```json
+{
+  "plane": {
+    "command": "npx",
+    "args": ["mcp-plane-local"],
+    "env": {
+      "PLANE_API_KEY": "your-api-key",
+      "PLANE_WORKSPACE_SLUG": "your-workspace"
+    }
+  }
+}
+```
+
+### OpenAI Codex CLI
+
+For the OpenAI Codex CLI, configure MCP servers in your shell:
+
+```bash
+# Start the MCP server
+npx mcp-plane-local &
+
+# Configure Codex to use it (check Codex docs for exact syntax)
+export MCP_SERVER_PLANE="http://localhost:9143"
+```
+
+### Generic MCP Client
+
+For any MCP-compatible client, the launcher exposes:
+
+- **MCP endpoint**: `http://localhost:9143` (or custom `--mcp-port`)
+- **Protocol**: MCP over stdio (when run as subprocess) or HTTP
 
 ## Documentation
 
