@@ -82,6 +82,12 @@ function expandHome(input: string): string {
 }
 
 function parsePort(value: unknown, field: string): number {
+  /**
+   * Defensive guard - parsePort is only called internally with values
+   * that always have defaults from buildDefaultConfig(). This branch
+   * cannot be triggered through normal usage.
+   */
+  /* v8 ignore next 3 */
   if (value === undefined || value === null) {
     throw new Error(`Missing required port for ${field}`);
   }
@@ -159,6 +165,12 @@ async function readTomlConfig(path: string): Promise<TomlConfigResult> {
 
   const content = await readFile(path, "utf8");
   const parsed = parseToml(content);
+  /**
+   * Defensive guard - smol-toml's parse() always returns an object.
+   * This check protects against hypothetical parser changes but
+   * cannot be triggered with the current TOML parser.
+   */
+  /* v8 ignore next 3 */
   if (typeof parsed !== "object" || parsed === null) {
     throw new Error(`Invalid TOML structure in ${path}`);
   }

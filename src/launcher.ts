@@ -48,7 +48,17 @@ export async function main(argv?: string[]): Promise<void> {
   }
 }
 
-// Run if executed directly (not imported)
+/**
+ * Entry point check - runs main() only when this file is executed directly
+ * (not when imported as a module).
+ *
+ * This pattern allows tests to import main() without auto-execution.
+ * Coverage is excluded because:
+ * 1. This is the CLI entry point, tested by E2E/smoke tests
+ * 2. Unit tests import this module, so isMainModule is always false in tests
+ * 3. Testing this would require subprocess execution, which is E2E scope
+ */
+/* v8 ignore next 4 */
 const isMainModule = import.meta.url === `file://${process.argv[1]}`;
 if (isMainModule) {
   main();
