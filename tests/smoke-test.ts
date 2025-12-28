@@ -1,8 +1,13 @@
 #!/usr/bin/env tsx
 /**
- * Smoke test script - builds, starts Plane, and runs E2E/smoke tests
+ * Smoke Test Orchestrator
  *
- * This TypeScript version replaces smoke-test.sh for cross-platform compatibility.
+ * This script orchestrates the full smoke test flow:
+ * 1. Build and unit test the project
+ * 2. Start Plane via Docker
+ * 3. Run setup script (creates workspace, API token)
+ * 4. Run integration tests (MCP API tests)
+ * 5. Run E2E tests (visual verification)
  *
  * Environment variables:
  *   FRESH_DB=true   - Wipe database volumes for fresh instance (default: true)
@@ -96,8 +101,9 @@ async function runCommand(
 
 /**
  * Wait for URL to respond with success status.
+ * Returns the time taken in seconds, or -1 if timeout.
  */
-async function waitForUrl(url: string, timeoutSeconds: number): Promise<boolean> {
+async function waitForUrl(url: string, timeoutSeconds: number): Promise<number> {
   const startTime = Date.now();
   const timeoutMs = timeoutSeconds * 1000;
 
@@ -105,7 +111,7 @@ async function waitForUrl(url: string, timeoutSeconds: number): Promise<boolean>
     try {
       const response = await fetch(url);
       if (response.ok || response.status === 301 || response.status === 302) {
-        return true;
+        return (Date.now() - startTime) / 1000;
       }
     } catch {
       // Ignore fetch errors, keep trying
@@ -114,7 +120,55 @@ async function waitForUrl(url: string, timeoutSeconds: number): Promise<boolean>
     process.stdout.write(".");
   }
 
-  return false;
+  return -1;
+}
+
+/**
+ * Wait for Plane API to be fully ready (not returning 502 errors).
+ * This is needed after fresh DB because migrations take time.
+ * Returns the time taken in seconds, or -1 if timeout.
+ */
+async function waitForApiReady(
+  apiUrl: string,
+  timeoutSeconds: number,
+): Promise<{ ready: boolean; timeTaken: number }> {
+  const startTime = Date.now();
+  const timeoutMs = timeoutSeconds * 1000;
+  let lastStatus = 0;
+
+  console.log(`      Waiting for API to be ready at ${apiUrl} ...`);
+
+  while (Date.now() - startTime < timeoutMs) {
+    try {
+      // Try the health endpoint or a simple API call
+      const response = await fetch(`${apiUrl}/api/v1/users/me/`, {
+        headers: {
+          // Use a dummy key - we just want to check if API responds (even with 401)
+          "X-API-Key": "health-check",
+        },
+      });
+
+      lastStatus = response.status;
+
+      // API is ready if we get any response that's not 502/503/504 (gateway errors)
+      if (response.status !== 502 && response.status !== 503 && response.status !== 504) {
+        const timeTaken = (Date.now() - startTime) / 1000;
+        console.log(
+          `      API ready! (status: ${response.status}, took: ${timeTaken.toFixed(1)}s)`,
+        );
+        return { ready: true, timeTaken };
+      }
+    } catch {
+      // Connection errors are expected during startup
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    process.stdout.write(".");
+  }
+
+  const timeTaken = (Date.now() - startTime) / 1000;
+  console.log(`      API timeout after ${timeTaken.toFixed(1)}s (last status: ${lastStatus})`);
+  return { ready: false, timeTaken };
 }
 
 /**
@@ -195,6 +249,13 @@ async function main(): Promise<void> {
     } catch {
       console.log("      No volumes to clear.");
     }
+
+    // Also delete old API token file (token is now invalid with fresh DB)
+    const envTestLocal = path.join(process.cwd(), ".env.test.local");
+    if (fs.existsSync(envTestLocal)) {
+      fs.unlinkSync(envTestLocal);
+      console.log("      Old .env.test.local deleted (token invalid with fresh DB).");
+    }
     console.log("");
   }
 
@@ -242,21 +303,33 @@ async function main(): Promise<void> {
 
   // Wait for frontend to be ready
   console.log(`      Waiting for frontend at ${FRONTEND_URL} ...`);
-  const frontendReady = await waitForUrl(FRONTEND_URL, TIMEOUT);
+  const frontendTime = await waitForUrl(FRONTEND_URL, TIMEOUT);
   console.log("");
 
-  if (!frontendReady) {
+  if (frontendTime < 0) {
     console.error("      Timeout waiting for frontend");
     cleanup();
     process.exit(1);
   }
-  console.log("      Frontend ready!");
+  console.log(`      Frontend ready! (took: ${frontendTime.toFixed(1)}s)`);
 
-  // For fresh DB, wait extra time for migrations
-  if (FRESH_DB) {
-    console.log("      Waiting 60s for database migrations on fresh instance...");
-    await new Promise((resolve) => setTimeout(resolve, 60000));
+  // Wait for API to be fully ready (migrations complete)
+  // Use a longer timeout for fresh DB since migrations take time
+  const apiTimeout = FRESH_DB ? 300 : 60; // 5 minutes for fresh DB, 1 minute otherwise
+  const apiResult = await waitForApiReady(FRONTEND_URL, apiTimeout);
+
+  if (!apiResult.ready) {
+    console.error("      ERROR: API failed to become ready");
+    console.error("      The database migrations may have failed or are taking too long.");
+    cleanup();
+    process.exit(1);
   }
+
+  console.log("");
+  console.log("      Initialization complete!");
+  console.log(`      - Frontend: ${frontendTime.toFixed(1)}s`);
+  console.log(`      - API ready: ${apiResult.timeTaken.toFixed(1)}s`);
+  console.log(`      - Total: ${(frontendTime + apiResult.timeTaken).toFixed(1)}s`);
   console.log("");
 
   // Step 5: Run tests or open browser
@@ -292,7 +365,19 @@ async function main(): Promise<void> {
       fs.mkdirSync("test-results", { recursive: true });
     }
 
-    // Run integration tests first (setup + MCP)
+    // Run setup script first (creates workspace, API token)
+    console.log("      Running setup script...");
+    const setupResult = await runCommand("npx", ["tsx", "scripts/setup-test-env.ts"], {
+      env: testEnv,
+    });
+
+    if (setupResult !== 0) {
+      console.log(`      Setup script failed with exit code: ${setupResult}`);
+      cleanup();
+      process.exit(1);
+    }
+
+    // Run integration tests (MCP API tests)
     console.log("      Running integration tests...");
     const integrationResult = await runCommand(
       "npx",
@@ -304,8 +389,8 @@ async function main(): Promise<void> {
       console.log(`      Integration tests failed with exit code: ${integrationResult}`);
     }
 
-    // Run E2E smoke tests
-    console.log("      Running E2E smoke tests...");
+    // Run E2E tests (visual verification)
+    console.log("      Running E2E tests...");
     const smokeResult = await runCommand(
       "npx",
       ["playwright", "test", "tests/e2e/", ...headedArgs],

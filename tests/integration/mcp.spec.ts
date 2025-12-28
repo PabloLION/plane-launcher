@@ -16,30 +16,32 @@ import { formatTimestamp, getMcpConfig, getTestNonce } from "../utils.js";
  *
  * The tests use the official MCP SDK to connect to @makeplane/plane-mcp-server
  * as a mock client, NOT an actual AI agent.
+ *
+ * IMPORTANT: Config is loaded in beforeAll, not at module level, so that
+ * setup tests can create the API token first.
  */
 
-const mcpConfig = getMcpConfig();
-
-// Log configuration for debugging
-console.log("MCP Test Configuration:");
-console.log(`  PLANE_API_HOST_URL: ${mcpConfig.apiHostUrl}`);
-console.log(
-  `  PLANE_API_KEY: ${mcpConfig.apiKey ? `${mcpConfig.apiKey.substring(0, 15)}...` : "NOT SET"}`,
-);
-console.log(`  PLANE_WORKSPACE_SLUG: ${mcpConfig.workspaceSlug}`);
-console.log(`  Has API key: ${mcpConfig.hasApiKey ? "yes" : "no"}`);
-
-// Skip all MCP tests if no API key is configured
-const skipMcpTests = !mcpConfig.hasApiKey;
-
 test.describe("MCP Server Integration", () => {
-  test.skip(skipMcpTests, "PLANE_API_KEY not set - skipping MCP tests");
-
   let client: Client;
   let transport: StdioClientTransport;
+  let mcpConfig: ReturnType<typeof getMcpConfig>;
 
   test.beforeAll(async () => {
-    if (skipMcpTests) return;
+    // Load config at test time (after setup tests have run)
+    mcpConfig = getMcpConfig();
+
+    console.log("MCP Test Configuration (loaded at test time):");
+    console.log(`  PLANE_API_HOST_URL: ${mcpConfig.apiHostUrl}`);
+    console.log(
+      `  PLANE_API_KEY: ${mcpConfig.apiKey ? `${mcpConfig.apiKey.substring(0, 15)}...` : "NOT SET"}`,
+    );
+    console.log(`  PLANE_WORKSPACE_SLUG: ${mcpConfig.workspaceSlug}`);
+    console.log(`  Has API key: ${mcpConfig.hasApiKey ? "yes" : "no"}`);
+
+    if (!mcpConfig.hasApiKey) {
+      console.log("Skipping MCP client setup - no API key available");
+      return;
+    }
 
     // Create transport to spawn the MCP server
     transport = new StdioClientTransport({
@@ -68,6 +70,8 @@ test.describe("MCP Server Integration", () => {
   });
 
   test("should connect and list available tools", async () => {
+    test.skip(!client, "No API key available - MCP client not connected");
+
     const result = await client.listTools();
 
     expect(result.tools).toBeDefined();
@@ -83,6 +87,8 @@ test.describe("MCP Server Integration", () => {
   });
 
   test("should get current user info", async () => {
+    test.skip(!client, "No API key available - MCP client not connected");
+
     const result = await client.callTool({
       name: "get_user",
       arguments: {},
@@ -107,6 +113,8 @@ test.describe("MCP Server Integration", () => {
   });
 
   test("should list projects", async () => {
+    test.skip(!client, "No API key available - MCP client not connected");
+
     const result = await client.callTool({
       name: "get_projects",
       arguments: {},
@@ -135,6 +143,8 @@ test.describe("MCP Server Integration", () => {
   });
 
   test("should create, complete, and verify issue with nonce", async () => {
+    test.skip(!client, "No API key available - MCP client not connected");
+
     // Get nonce for this test run (shared with smoke test)
     const nonce = getTestNonce();
     console.log(`Test nonce: ${nonce}`);
@@ -186,41 +196,50 @@ test.describe("MCP Server Integration", () => {
     console.log(`Created issue: ${createdIssue.sequence_id} - ${createdIssue.name}`);
 
     // Step 2: Mark issue as done (update state)
-    // Note: We need to find the "done" state for this project
     console.log("Step 2: Marking issue as done");
     const statesResult = await client.callTool({
-      name: "get_states",
+      name: "list_states",
       arguments: { project_id: projectId },
     });
 
-    if (!statesResult.isError) {
-      const statesContent = statesResult.content as Array<{ type: string; text?: string }>;
-      const statesData = JSON.parse(statesContent[0].text ?? "[]");
-      const states = Array.isArray(statesData) ? statesData : (statesData.results ?? []);
-
-      // Find a "done" or "completed" state
-      const doneState = states.find(
-        (s: { name: string; group: string }) =>
-          s.group === "completed" || s.name.toLowerCase().includes("done"),
-      );
-
-      if (doneState) {
-        const updateResult = await client.callTool({
-          name: "update_issue",
-          arguments: {
-            project_id: projectId,
-            issue_id: createdIssue.id,
-            issue_data: { state: doneState.id },
-          },
-        });
-
-        if (updateResult.isError) {
-          console.log("Could not update issue state (continuing anyway)");
-        } else {
-          console.log(`Issue marked as: ${doneState.name}`);
-        }
-      }
+    if (statesResult.isError) {
+      const errorContent = statesResult.content as Array<{ type: string; text?: string }>;
+      console.error("Failed to get states:", errorContent[0]?.text);
     }
+    expect(statesResult.isError).not.toBe(true);
+
+    const statesContent = statesResult.content as Array<{ type: string; text?: string }>;
+    const statesData = JSON.parse(statesContent[0].text ?? "[]");
+    const states = Array.isArray(statesData) ? statesData : (statesData.results ?? []);
+    console.log(
+      "Available states:",
+      states.map((s: { name: string; group: string }) => `${s.name} (${s.group})`),
+    );
+
+    // Find a "done" or "completed" state
+    const doneState = states.find(
+      (s: { name: string; group: string }) =>
+        s.group === "completed" || s.name.toLowerCase().includes("done"),
+    );
+    expect(doneState).toBeDefined();
+    console.log(`Found done state: ${doneState.name} (id: ${doneState.id})`);
+
+    // Update the issue to done state
+    const updateResult = await client.callTool({
+      name: "update_issue",
+      arguments: {
+        project_id: projectId,
+        issue_id: createdIssue.id,
+        issue_data: { state: doneState.id },
+      },
+    });
+
+    if (updateResult.isError) {
+      const errorContent = updateResult.content as Array<{ type: string; text?: string }>;
+      console.error("Failed to update issue:", errorContent[0]?.text);
+    }
+    expect(updateResult.isError).not.toBe(true);
+    console.log(`Issue ${createdIssue.sequence_id} marked as: ${doneState.name}`);
 
     // Step 3: Get the completion timestamp
     const completionTime = formatTimestamp();
