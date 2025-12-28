@@ -141,6 +141,271 @@ describe("docker lifecycle", () => {
 
     rmSync(home, { recursive: true, force: true });
   });
+
+  it("retries health check when fetch fails then succeeds", async () => {
+    const home = makeHome();
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const list = args as string[];
+      if (list.includes("ps")) {
+        cb(null, "", "");
+      } else {
+        cb(null, "", "");
+      }
+    });
+
+    let fetchAttempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => {
+        fetchAttempts++;
+        if (fetchAttempts < 3) {
+          return Promise.reject(new Error("Connection refused"));
+        }
+        return Promise.resolve({ ok: true });
+      }),
+    );
+
+    const { ensurePlaneContainers } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = buildDefaultConfig();
+
+    const result = await ensurePlaneContainers(config);
+
+    expect(result.startedPlane).toBe(true);
+    expect(fetchAttempts).toBeGreaterThanOrEqual(3);
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("retries health check when response is not ok then succeeds", async () => {
+    const home = makeHome();
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const list = args as string[];
+      if (list.includes("ps")) {
+        cb(null, "", "");
+      } else {
+        cb(null, "", "");
+      }
+    });
+
+    let fetchAttempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => {
+        fetchAttempts++;
+        if (fetchAttempts < 2) {
+          return Promise.resolve({ ok: false, status: 503 });
+        }
+        return Promise.resolve({ ok: true });
+      }),
+    );
+
+    const { ensurePlaneContainers } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = buildDefaultConfig();
+
+    const result = await ensurePlaneContainers(config);
+
+    expect(result.startedPlane).toBe(true);
+    expect(fetchAttempts).toBeGreaterThanOrEqual(2);
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("fails when running but unhealthy and skipStart is true", async () => {
+    const home = makeHome();
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const a = args as string[];
+      const stdout = a.includes("ps") ? "plane-singleton\n" : "";
+      cb(null, stdout, "");
+    });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Connection refused")));
+
+    const { ensurePlaneContainers } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = {
+      ...buildDefaultConfig(),
+      skipStart: true,
+      readinessTimeoutMs: 100,
+    };
+
+    await expect(ensurePlaneContainers(config)).rejects.toThrow(
+      /Plane not healthy and skip_start=true/,
+    );
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("logs warning when running but unhealthy and attempts restart", async () => {
+    const home = makeHome();
+    let afterRestart = false;
+    let isFirstPsCheck = true;
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const a = args as string[];
+      if (a.includes("ps")) {
+        if (isFirstPsCheck) {
+          isFirstPsCheck = false;
+          cb(null, "plane-singleton\n", ""); // First: container running
+        } else {
+          cb(null, "", ""); // After restart: container not running
+        }
+      } else if (a.includes("compose")) {
+        afterRestart = true; // Mark that compose was called (restart happened)
+        cb(null, "", "");
+      } else {
+        cb(null, "", "");
+      }
+    });
+
+    // Capture console.warn to verify the warning message
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => {
+        // Before restart: always fail. After restart: succeed.
+        if (!afterRestart) {
+          return Promise.reject(new Error("Connection refused"));
+        }
+        return Promise.resolve({ ok: true });
+      }),
+    );
+
+    const { ensurePlaneContainers } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = {
+      ...buildDefaultConfig(),
+      skipStart: false,
+      readinessTimeoutMs: 100, // Short timeout so it fails quickly
+    };
+
+    const result = await ensurePlaneContainers(config);
+
+    // After restart, container is started fresh
+    expect(result.startedPlane).toBe(true);
+    // Verify the warning was logged about unhealthy state
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("Plane running but not healthy"));
+
+    warnSpy.mockRestore();
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("skips writing compose file when content is unchanged", async () => {
+    const home = makeHome();
+    const composeDir = join(home, ".mcp-plane-local", "docker");
+    const composePath = join(composeDir, "compose.yaml");
+
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const list = args as string[];
+      if (list.includes("ps")) {
+        cb(null, "", "");
+      } else {
+        cb(null, "", "");
+      }
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+
+    const { ensurePlaneContainers } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = buildDefaultConfig();
+
+    // First run - creates the compose file
+    await ensurePlaneContainers(config);
+
+    // Get the mtime after first write
+    const { statSync } = await import("node:fs");
+    const originalMtime = statSync(composePath).mtimeMs;
+
+    // Small delay to ensure mtime would change if file was rewritten
+    await new Promise((r) => setTimeout(r, 10));
+
+    // Reset modules to ensure fresh import
+    vi.resetModules();
+    const { ensurePlaneContainers: ensurePlaneContainers2 } = await import("./docker.js");
+
+    // Second run - should skip writing since content is same
+    await ensurePlaneContainers2(config);
+
+    const newMtime = statSync(composePath).mtimeMs;
+
+    // File should not have been modified
+    expect(newMtime).toBe(originalMtime);
+
+    rmSync(home, { recursive: true, force: true });
+  });
+});
+
+describe("checkPlaneStatus", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.unstubAllGlobals();
+    execMock.mockReset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns not running when container is not found", async () => {
+    const home = makeHome();
+    execMock.mockImplementation((_cmd, _args, cb) => cb(null, "", ""));
+    vi.stubGlobal("fetch", vi.fn());
+
+    const { checkPlaneStatus } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = buildDefaultConfig();
+
+    const status = await checkPlaneStatus(config);
+
+    expect(status.containersRunning).toBe(false);
+    expect(status.healthReady).toBe(false);
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("returns running and healthy when container is up and health passes", async () => {
+    const home = makeHome();
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const a = args as string[];
+      const stdout = a.includes("ps") ? "plane-singleton\n" : "";
+      cb(null, stdout, "");
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+
+    const { checkPlaneStatus } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    const config = buildDefaultConfig();
+
+    const status = await checkPlaneStatus(config);
+
+    expect(status.containersRunning).toBe(true);
+    expect(status.healthReady).toBe(true);
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("returns running but not healthy when container is up but health fails", async () => {
+    const home = makeHome();
+    execMock.mockImplementation((_cmd, args, cb) => {
+      const a = args as string[];
+      const stdout = a.includes("ps") ? "plane-singleton\n" : "";
+      cb(null, stdout, "");
+    });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Connection refused")));
+
+    const { checkPlaneStatus } = await import("./docker.js");
+    const { buildDefaultConfig } = await import("./config.js");
+    // checkPlaneStatus uses a hardcoded 5000ms timeout internally,
+    // but that's within its waitForHealth call. We just need to wait for it.
+    const config = buildDefaultConfig();
+
+    const status = await checkPlaneStatus(config);
+
+    expect(status.containersRunning).toBe(true);
+    expect(status.healthReady).toBe(false);
+
+    rmSync(home, { recursive: true, force: true });
+  }, 10000);
 });
 
 afterAll(() => {
