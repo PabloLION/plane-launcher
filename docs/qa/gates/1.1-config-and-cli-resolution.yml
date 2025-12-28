@@ -1,0 +1,40 @@
+schema: 1
+story: "1.1"
+story_title: "Config and CLI Resolution"
+gate: PASS
+status_reason: >-
+  All acceptance criteria met. Config precedence, validation, and CLI
+  integration work correctly with 94% test coverage.
+reviewer: "Quinn (Test Architect)"
+updated: "2025-12-28T05:15:00Z"
+
+top_issues: []
+waiver: { active: false }
+
+quality_score: 100
+expires: "2026-01-11T05:15:00Z"
+
+evidence:
+  tests_reviewed: 7
+  risks_identified: 0
+  trace:
+    ac_covered: [1, 2, 3, 4, 5]
+    ac_gaps: []
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: "API key handled as optional env var"
+  performance:
+    status: PASS
+    notes: "Single file read at startup"
+  reliability:
+    status: PASS
+    notes: "Clear error handling for invalid config"
+  maintainability:
+    status: PASS
+    notes: "Well-typed, clear separation of concerns"
+
+recommendations:
+  immediate: []
+  future: []

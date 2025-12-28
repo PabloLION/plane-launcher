@@ -1,0 +1,40 @@
+schema: 1
+story: "1.2"
+story_title: "Docker Lifecycle and Health Checks"
+gate: PASS
+status_reason: >-
+  All acceptance criteria met. Docker lifecycle properly handles start/reuse,
+  health polling, and skip modes with 75% test coverage.
+reviewer: "Quinn (Test Architect)"
+updated: "2025-12-28T05:20:00Z"
+
+top_issues: []
+waiver: { active: false }
+
+quality_score: 100
+expires: "2026-01-11T05:20:00Z"
+
+evidence:
+  tests_reviewed: 5
+  risks_identified: 0
+  trace:
+    ac_covered: [1, 2, 3, 4]
+    ac_gaps: []
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: "Standard Docker images, secret key documented"
+  performance:
+    status: PASS
+    notes: "1-second polling interval is appropriate"
+  reliability:
+    status: PASS
+    notes: "Clear error handling for Docker failures"
+  maintainability:
+    status: PASS
+    notes: "Well-organized single module"
+
+recommendations:
+  immediate: []
+  future: []

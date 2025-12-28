@@ -1,0 +1,12 @@
+schema: 1
+story: "4.1"
+story_title: "Multiple Backend Profiles"
+gate: PASS
+status_reason: >-
+  All acceptance criteria met. Profile support with proper precedence
+  and backward compatibility.
+reviewer: "Quinn (Test Architect)"
+updated: "2025-12-28T05:40:00Z"
+top_issues: []
+waiver: { active: false }
+quality_score: 100

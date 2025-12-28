@@ -1,0 +1,12 @@
+schema: 1
+story: "5.2"
+story_title: "Launcher Image CI and Publish Docs"
+gate: PASS
+status_reason: >-
+  All acceptance criteria met. CI workflow with build, test, and
+  optional publish on tags.
+reviewer: "Quinn (Test Architect)"
+updated: "2025-12-28T05:40:00Z"
+top_issues: []
+waiver: { active: false }
+quality_score: 100
