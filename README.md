@@ -233,6 +233,29 @@ On fatal errors, structured JSON is written to `~/.mcp-plane-local/errors/`:
 }
 ```
 
+## Data Directory
+
+The launcher stores generated files in your home directory:
+
+| OS          | Path                                     |
+| ----------- | ---------------------------------------- |
+| macOS/Linux | `~/.mcp-plane-local/`                    |
+| Windows     | `C:\Users\<username>\.mcp-plane-local\`  |
+
+Directory structure:
+
+```text
+.mcp-plane-local/
+├── config.toml          # User configuration (optional, create manually)
+├── docker/
+│   └── compose.yaml     # Generated Docker Compose file
+└── errors/
+    └── error-<epoch>.json  # Structured error logs
+```
+
+All files except `config.toml` are auto-generated. The directory is created
+automatically on first run.
+
 ## Troubleshooting
 
 ### Docker not running
