@@ -12,3 +12,5 @@ coverage/
 test-results/
 .playwright-mcp/
 .env.test.local
+.env.local
+.mcp.json
