@@ -21,7 +21,7 @@ import { type Page, chromium } from "@playwright/test";
 
 // Configuration
 const BASE_URL = process.env.PLANE_URL ?? "http://localhost:9144";
-const WORKSPACE_SLUG = process.env.WORKSPACE_SLUG ?? "smoke-test";
+const WORKSPACE_SLUG = process.env.WORKSPACE_SLUG ?? "plane-launcher-test";
 const API_KEY_FILE = ".env.test.local";
 
 const TEST_ADMIN = {

@@ -188,7 +188,7 @@ const transport = new StdioClientTransport({
   env: {
     PLANE_API_HOST_URL: "http://localhost:9144",
     PLANE_API_KEY: "your-api-key",
-    PLANE_WORKSPACE_SLUG: "smoke-test",
+    PLANE_WORKSPACE_SLUG: "plane-launcher-test",
   },
 });
 
@@ -211,7 +211,7 @@ npx @modelcontextprotocol/inspector npx -y @makeplane/plane-mcp-server
 const client = await connectToMcpServer({
   apiUrl: "http://localhost:9144",
   apiKey: process.env.PLANE_API_KEY,
-  workspaceSlug: "smoke-test",
+  workspaceSlug: "plane-launcher-test",
 });
 
 // 2. List available tools
@@ -255,6 +255,33 @@ const verificationIssue = await client.callTool({
   },
 });
 ```
+
+## Development Workspaces
+
+The project uses two separate Plane workspaces:
+
+| Workspace           | Slug                   | Purpose                    |
+| ------------------- | ---------------------- | -------------------------- |
+| Plane Launcher      | `plane-launcher`       | Project management         |
+| Plane Launcher Test | `plane-launcher-test`  | Automated smoke tests      |
+
+### Configuration Files
+
+- **`.mcp.json`** - MCP server config for project management
+  (uses `plane-launcher` workspace)
+- **`.env.test.local`** - Test credentials, auto-generated
+  (uses `plane-launcher-test` workspace)
+
+### Setup Script
+
+The setup script (`scripts/setup-test-env.ts`) creates the test workspace
+and API token:
+
+```bash
+npm run setup:test-env
+```
+
+This generates `.env.test.local` with credentials for the `plane-launcher-test` workspace.
 
 ## Environment Setup for Integration Tests
 

@@ -99,7 +99,7 @@ export function getMcpConfig() {
       process.env.PLANE_API_HOST_URL ?? envFromFile.PLANE_API_HOST_URL ?? "http://localhost:9144",
     apiKey: process.env.PLANE_API_KEY ?? envFromFile.PLANE_API_KEY,
     workspaceSlug:
-      process.env.PLANE_WORKSPACE_SLUG ?? envFromFile.PLANE_WORKSPACE_SLUG ?? "smoke-test",
+      process.env.PLANE_WORKSPACE_SLUG ?? envFromFile.PLANE_WORKSPACE_SLUG ?? "plane-launcher-test",
     hasApiKey: !!(process.env.PLANE_API_KEY ?? envFromFile.PLANE_API_KEY),
   };
 }
