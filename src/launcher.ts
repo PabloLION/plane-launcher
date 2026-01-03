@@ -3,6 +3,7 @@
 import { basename } from "node:path";
 
 import { parseCliArgs } from "./cli.js";
+import { writeConfigs } from "./config-writer.js";
 import { buildDefaultConfig, resolveConfig } from "./config.js";
 import { ensurePlaneContainers } from "./docker.js";
 import { writeStructuredError } from "./errors.js";
@@ -45,17 +46,25 @@ async function runInit(config: ResolvedLauncherConfig): Promise<void> {
       info(`  User: ${credentials.userEmail}`);
       info(`  API Token: ${credentials.apiToken.slice(0, 8)}...`);
 
-      // TODO: Story 6.3 - write config files with credentials
-      if (result.needsConfigGeneration) {
-        info("\nConfig generation required (Story 6.3 - not yet implemented).");
-      }
+      // Write config files with credentials
+      await writeConfigs(credentials, config.frontendUrl, config.backendUrl);
     } catch (err) {
       error(`Browser onboarding failed: ${err}`);
       process.exitCode = 1;
       return;
     }
-  } else if (result.needsConfigGeneration) {
-    info("\nConfig generation required (Story 6.3 - not yet implemented).");
+  } else if (result.needsConfigGeneration && result.status.tokenExists) {
+    // Token exists but no .mcp.json - generate config with existing credentials
+    info("\nGenerating config files with existing credentials...");
+    await writeConfigs(
+      {
+        workspaceSlug: config.workspaceSlug || "",
+        userEmail: "",
+        apiToken: config.apiKey || "",
+      },
+      config.frontendUrl,
+      config.backendUrl,
+    );
   }
 }
 
