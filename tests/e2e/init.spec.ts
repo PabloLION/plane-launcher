@@ -145,11 +145,11 @@ test.describe("plane-launcher init", () => {
     ).toContain("http://localhost");
   });
 
-  test("should respect --headless flag", async () => {
+  test("should respect --headed flag", async () => {
     // This test verifies the flag is accepted without error
-    // Actual headless behavior tested via unit tests
+    // Actual headed behavior tested via unit tests
     const { stdout, stderr } = await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "key" --workspace-slug "ws" --headless`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "key" --workspace-slug "ws" --headed`,
       { timeout: 120000 },
     );
     const output = stdout + stderr;
@@ -170,7 +170,7 @@ test.describe("plane-launcher init", () => {
 
       expect(output).toContain("--api-key");
       expect(output).toContain("--workspace-slug");
-      expect(output).toContain("--headless");
+      expect(output).toContain("--headed");
       expect(output).toContain("init");
     } catch (error) {
       // Help might exit with code 0 or 1 depending on implementation

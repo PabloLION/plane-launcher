@@ -42,7 +42,7 @@ export function parseCliArgs(argv = process.argv): ParsedArgs {
     .option("--workspace-slug <slug>", "Plane workspace slug")
     .option("--api-key <key>", "Plane API key")
     .option("-p, --profile <name>", "Select a named profile from config")
-    .option("--headless", "Run browser onboarding in headless mode")
+    .option("--headed", "Show browser window during onboarding")
     .argument("[command]", "Command to run (init or default: run)");
 
   program.parse(filteredArgv);
@@ -66,7 +66,7 @@ export function parseCliArgs(argv = process.argv): ParsedArgs {
   if (opts.workspaceSlug) result.workspaceSlug = opts.workspaceSlug;
   if (opts.apiKey) result.apiKey = opts.apiKey;
   if (opts.profile) result.profile = opts.profile;
-  if (opts.headless !== undefined) result.headless = Boolean(opts.headless);
+  if (opts.headed !== undefined) result.headed = Boolean(opts.headed);
 
   return { command: isInit ? "init" : "run", config: result };
 }
