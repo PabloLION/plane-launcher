@@ -2,8 +2,8 @@
 
 ## Overview
 
-This document describes the hybrid approach for `plane-launcher init` onboarding,
-combining browser automation (Playwright) with REST API calls.
+This document describes the hybrid approach for `plane-launcher init`
+onboarding, combining browser automation (Playwright) with REST API calls.
 
 ## API Limitations
 
@@ -17,23 +17,23 @@ These operations are only available through the web UI.
 
 **Sources:**
 
-- [Plane Official MCP Server](https://github.com/makeplane/plane-mcp-server) - No
-  workspace creation tool
-- [Plane API Docs](https://developers.plane.so/api-reference/introduction) - Token
-  creation is manual only
-- [PR #6964](https://github.com/makeplane/plane/pull/6964) - Workspace creation uses
-  internal API
+- [Plane Official MCP Server](https://github.com/makeplane/plane-mcp-server) -
+  No workspace creation tool
+- [Plane API Docs](https://developers.plane.so/api-reference/introduction) -
+  Token creation is manual only
+- [PR #6964](https://github.com/makeplane/plane/pull/6964) - Workspace creation
+  uses internal API
 
 ## Onboarding Flow
 
-| Step | Action              | Method             | Reason              |
-| ---- | ------------------- | ------------------ | ------------------- |
-| 1    | Create workspace    | Web UI (Playwright)| No API available    |
-| 2    | Create user account | Web UI (Playwright)| No API available    |
-| 3    | Create API token    | Web UI (Playwright)| No API available    |
-| 4    | Create project      | REST API           | Faster, reliable    |
-| 5    | Add user to project | REST API           | Faster, reliable    |
-| 6    | Generate .mcp.json  | Local file write   | -                   |
+| Step | Action              | Method              | Reason           |
+| ---- | ------------------- | ------------------- | ---------------- |
+| 1    | Create workspace    | Web UI (Playwright) | No API available |
+| 2    | Create user account | Web UI (Playwright) | No API available |
+| 3    | Create API token    | Web UI (Playwright) | No API available |
+| 4    | Create project      | REST API            | Faster, reliable |
+| 5    | Add user to project | REST API            | Faster, reliable |
+| 6    | Generate .mcp.json  | Local file write    | -                |
 
 ## Command
 
@@ -41,8 +41,8 @@ These operations are only available through the web UI.
 npx plane-launcher init
 ```
 
-Default behavior opens browser for onboarding. No `--web` flag needed since browser
-is mandatory.
+Default behavior opens browser for onboarding. No `--web` flag needed since
+browser is mandatory.
 
 ## Technical Implementation
 
@@ -62,7 +62,8 @@ Use Playwright to:
 Use captured API token to:
 
 1. `POST /api/v1/workspaces/{slug}/projects/` - Create project
-2. `POST /api/v1/workspaces/{slug}/projects/{id}/members/` - Add agent to project
+2. `POST /api/v1/workspaces/{slug}/projects/{id}/members/` - Add agent to
+   project
 
 ### Config Generation (Step 6)
 

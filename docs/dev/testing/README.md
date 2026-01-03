@@ -21,11 +21,11 @@ tests/
 
 **Test Categories** describe HOW tests run:
 
-| Category | Browser | Speed | Isolation |
-|----------|---------|-------|-----------|
-| Unit | No | Fast (ms) | Full isolation, mocked dependencies |
-| Integration | No | Medium (s) | Real API, no browser |
-| E2E | Yes | Slow (min) | Full system, real browser |
+| Category    | Browser | Speed      | Isolation                           |
+| ----------- | ------- | ---------- | ----------------------------------- |
+| Unit        | No      | Fast (ms)  | Full isolation, mocked dependencies |
+| Integration | No      | Medium (s) | Real API, no browser                |
+| E2E         | Yes     | Slow (min) | Full system, real browser           |
 
 **Test Qualifiers** describe the PURPOSE:
 
@@ -78,8 +78,8 @@ Plane's initial setup requires browser interaction (no API available for):
 - First workspace creation
 - API token generation
 
-This avoids the anti-pattern of "integration tests depending on E2E tests".
-Both integration and E2E tests depend on the shared setup script instead.
+This avoids the anti-pattern of "integration tests depending on E2E tests". Both
+integration and E2E tests depend on the shared setup script instead.
 
 ## npm Scripts
 
@@ -113,4 +113,5 @@ Integration tests depend on environment configuration (standard practice):
 
 ## See Also
 
-- [MCP Testing Details](../../mcp-testing.md) - Detailed MCP testing documentation
+- [MCP Testing Details](../../mcp-testing.md) - Detailed MCP testing
+  documentation

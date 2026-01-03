@@ -23,7 +23,9 @@ const TEST_WORKSPACE = {
 };
 
 test.describe("Plane E2E Smoke Test", () => {
-  test("should visually verify MCP-created issue with nonce", async ({ page }) => {
+  test("should visually verify MCP-created issue with nonce", async ({
+    page,
+  }) => {
     // Get the nonce from environment (set by smoke-test.ts)
     const nonce = getTestNonce();
     console.log(`Looking for issue with nonce: ${nonce}`);
@@ -36,12 +38,16 @@ test.describe("Plane E2E Smoke Test", () => {
       await page.goto("/");
       await page.waitForLoadState("networkidle", { timeout: 60000 });
 
-      const errorPage = page.getByText("Looks like Plane didn't start up correctly");
+      const errorPage = page.getByText(
+        "Looks like Plane didn't start up correctly",
+      );
       const isErrorPage = await errorPage.isVisible().catch(() => false);
 
       if (isErrorPage) {
         if (attempt < maxRetries) {
-          console.log(`Attempt ${attempt}: Plane not ready, waiting ${retryDelay / 1000}s...`);
+          console.log(
+            `Attempt ${attempt}: Plane not ready, waiting ${retryDelay / 1000}s...`,
+          );
           await page.waitForTimeout(retryDelay);
           continue;
         }
@@ -75,7 +81,9 @@ test.describe("Plane E2E Smoke Test", () => {
       await passwordField.fill(TEST_USER.password);
 
       const submitBtn = page
-        .getByRole("button", { name: /continue|sign in|log in|go to workspace/i })
+        .getByRole("button", {
+          name: /continue|sign in|log in|go to workspace/i,
+        })
         .first();
       if (await submitBtn.isVisible().catch(() => false)) {
         await expect(submitBtn).toBeEnabled({ timeout: 5000 });
@@ -118,7 +126,9 @@ test.describe("Plane E2E Smoke Test", () => {
       console.log("This may be expected if integration tests haven't run yet");
 
       // Take screenshot for debugging
-      await page.screenshot({ path: `test-results/smoke-nonce-not-found-${nonce}.png` });
+      await page.screenshot({
+        path: `test-results/smoke-nonce-not-found-${nonce}.png`,
+      });
     }
 
     // Take final screenshot
@@ -165,7 +175,9 @@ test.describe("Plane E2E Smoke Test", () => {
 
     // Verify we can see the workspace
     const workspaceIndicator = page.getByText(TEST_WORKSPACE.name);
-    const workspaceVisible = await workspaceIndicator.isVisible().catch(() => false);
+    const workspaceVisible = await workspaceIndicator
+      .isVisible()
+      .catch(() => false);
 
     if (workspaceVisible) {
       console.log(`Workspace "${TEST_WORKSPACE.name}" is accessible`);

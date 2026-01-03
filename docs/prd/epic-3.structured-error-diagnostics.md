@@ -6,15 +6,17 @@ Draft
 
 ## Epic
 
-Produce machine-readable JSON error files for every fatal launcher failure.
-This lets agents and developers reliably detect, categorize, and respond to problems.
+Produce machine-readable JSON error files for every fatal launcher failure. This
+lets agents and developers reliably detect, categorize, and respond to problems.
 They no longer need to scrape console output.
 
 ## Outcomes / Acceptance Criteria
 
-1. On any fatal error during configuration resolution or Docker lifecycle, the launcher:
+1. On any fatal error during configuration resolution or Docker lifecycle, the
+   launcher:
    - Applies this rule when health checks or MCP server launch fail as well.
-   - Writes a JSON file to the configured `log_dir` (default `~/.mcp-plane-local/errors`).
+   - Writes a JSON file to the configured `log_dir` (default
+     `~/.mcp-plane-local/errors`).
    - Uses a filename pattern such as `error-<epoch>.json`.
 2. The JSON error payload always includes:
    - `timestamp` (ISO 8601 string).
@@ -30,7 +32,8 @@ They no longer need to scrape console output.
 4. Tests:
    - Unit tests cover the error writer behavior.
    - They validate structure, required fields, and filename pattern.
-   - At least one integration-level test ensures a fatal path produces a JSON file.
+   - At least one integration-level test ensures a fatal path produces a JSON
+     file.
 
 ## Related Functional Requirements
 
@@ -40,4 +43,5 @@ They no longer need to scrape console output.
 ## Notes
 
 - This epic does not change core lifecycle behavior.
-- It focuses purely on how failures are represented and surfaced to humans and tools.
+- It focuses purely on how failures are represented and surfaced to humans and
+  tools.

@@ -2,16 +2,17 @@
 
 ## Background
 
-There is currently no open-source tool that automatically starts a local
-**Plane (self-hosted)** backend and its **MCP server** together. Existing MCP
-servers connect only to the remote Plane cloud and do not ensure that local
-services are running. This project creates a single command-line tool that runs
-fully offline, checks whether Plane containers are active, starts them if
-necessary, and launches the MCP server to connect to the local Plane instance.
+There is currently no open-source tool that automatically starts a local **Plane
+(self-hosted)** backend and its **MCP server** together. Existing MCP servers
+connect only to the remote Plane cloud and do not ensure that local services are
+running. This project creates a single command-line tool that runs fully
+offline, checks whether Plane containers are active, starts them if necessary,
+and launches the MCP server to connect to the local Plane instance.
 
 ## Objective
 
-Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CLI** (`mcp-plane-local`), that:
+Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible
+CLI** (`mcp-plane-local`), that:
 
 - Checks whether the Plane Docker container or stack is already running.
 - Starts the Plane backend + frontend (detached) if not running.
@@ -33,31 +34,28 @@ Develop a **Node.js-based TypeScript tool**, published as an **NPX-compatible CL
 ## Functional Requirements
 
 1. **Container Lifecycle Management**
-
    - Detect if Plane container(s) are running.
    - Start container(s) in detached mode if absent.
    - Use defined container name (default `plane-singleton`).
 
 2. **Readiness Detection**
-
-   - Poll Plane backend (`localhost:8000/api/health`) until ready (up to 60s timeout).
+   - Poll Plane backend (`localhost:8000/api/health`) until ready (up to 60s
+     timeout).
 
 3. **MCP Integration**
-
    - Run MCP server in foreground (attached mode).
    - Pass local Plane connection info via environment variables.
    - Remain active until user terminates or fatal error occurs.
 
 4. **Configuration Management**
-
    - Primary: CLI flags.
    - Secondary: `~/.mcp-plane-local/config.toml`.
    - Fallback defaults baked into code.
 
 5. **Logging and Errors**
-
    - Use Docker’s built-in per-service logs only (no aggregation).
-   - On failure, write a single JSON error file under `~/.mcp-plane-local/errors/`.
+   - On failure, write a single JSON error file under
+     `~/.mcp-plane-local/errors/`.
    - Exit non-zero on fatal error, silent on normal termination.
 
 ## Non-Functional Requirements

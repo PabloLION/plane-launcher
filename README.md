@@ -1,9 +1,9 @@
 # MCP Plane Local
 
-MCP Plane Local is an unofficial launcher for the Plane MCP server and a
-local Plane stack. It is maintained independently and is **not** an
-official Plane project. There is no affiliation, endorsement, or support
-guarantee from the Plane team.
+MCP Plane Local is an unofficial launcher for the Plane MCP server and a local
+Plane stack. It is maintained independently and is **not** an official Plane
+project. There is no affiliation, endorsement, or support guarantee from the
+Plane team.
 
 This tool wraps and orchestrates the upstream open source projects:
 
@@ -93,8 +93,8 @@ Failed to start Plane stack: ...
 
 ### Skip Docker Management
 
-If you run Plane separately (e.g., via your own compose file), skip all
-Docker management:
+If you run Plane separately (e.g., via your own compose file), skip all Docker
+management:
 
 ```bash
 npx mcp-plane-local --skip-health-check
@@ -102,33 +102,33 @@ npx mcp-plane-local --skip-health-check
 
 This launches only the MCP server, assuming Plane is already running.
 
-> **Warning:** With `--skip-health-check`, the launcher does not verify Plane
-> is running or healthy. MCP server errors will surface if Plane is
-> unavailable. Use `--skip-start` instead if you want health checks but no
-> auto-start on failure.
+> **Warning:** With `--skip-health-check`, the launcher does not verify Plane is
+> running or healthy. MCP server errors will surface if Plane is unavailable.
+> Use `--skip-start` instead if you want health checks but no auto-start on
+> failure.
 
 ## Configuration
 
-Configuration follows precedence:
-**defaults < TOML file < profile < env vars < CLI**.
+Configuration follows precedence: **defaults < TOML file < profile < env vars <
+CLI**.
 
 ### CLI Flags
 
-| Flag | Description | Default |
-| ---- | ----------- | ------- |
-| `-c, --config` | Path to TOML config file | (see below) |
-| `-p, --profile` | Select a named profile | - |
-| `--container-name` | Docker container name prefix | `plane-singleton` |
-| `--frontend-port` | Host port for Plane UI | `9144` |
-| `--backend-port` | Host port for Plane API | `9144` |
-| `--mcp-port` | Host port for MCP server | `9143` |
-| `--image-tag` | Plane Docker image tag | `stable` |
-| `--health-timeout` | Seconds to wait for Plane health | `60` |
-| `--skip-start` | Don't auto-start if health fails | `false` |
-| `--skip-health-check` | Skip health checks and Docker | `false` |
-| `--log-dir` | Directory for error logs | (see below) |
-| `--workspace-slug` | Plane workspace slug | - |
-| `--api-key` | Plane API key | - |
+| Flag                  | Description                      | Default           |
+| --------------------- | -------------------------------- | ----------------- |
+| `-c, --config`        | Path to TOML config file         | (see below)       |
+| `-p, --profile`       | Select a named profile           | -                 |
+| `--container-name`    | Docker container name prefix     | `plane-singleton` |
+| `--frontend-port`     | Host port for Plane UI           | `9144`            |
+| `--backend-port`      | Host port for Plane API          | `9144`            |
+| `--mcp-port`          | Host port for MCP server         | `9143`            |
+| `--image-tag`         | Plane Docker image tag           | `stable`          |
+| `--health-timeout`    | Seconds to wait for Plane health | `60`              |
+| `--skip-start`        | Don't auto-start if health fails | `false`           |
+| `--skip-health-check` | Skip health checks and Docker    | `false`           |
+| `--log-dir`           | Directory for error logs         | (see below)       |
+| `--workspace-slug`    | Plane workspace slug             | -                 |
+| `--api-key`           | Plane API key                    | -                 |
 
 Default paths:
 
@@ -178,9 +178,8 @@ npx mcp-plane-local -p production
 
 Profile overrides apply after TOML top-level values but before env/CLI.
 
-**Compatibility:** Profiles are optional. Without `--profile`, the launcher
-uses top-level config values unchanged. Existing configs work without
-modification.
+**Compatibility:** Profiles are optional. Without `--profile`, the launcher uses
+top-level config values unchanged. Existing configs work without modification.
 
 **Migration:** To adopt profiles without changing behavior, move your current
 values into `[profile.default]` and use `--profile default`:
@@ -199,20 +198,20 @@ backend_url = "http://staging.example.com:8000"
 
 ### Environment Variables
 
-| Variable                     | Config Key          |
-| ---------------------------- | ------------------- |
-| `PLANE_API_KEY`              | `apiKey`            |
-| `PLANE_WORKSPACE_SLUG`       | `workspaceSlug`     |
-| `MCP_PLANE_CONTAINER_NAME`   | `containerName`     |
-| `MCP_PLANE_FRONTEND_PORT`    | `frontendPort`      |
-| `MCP_PLANE_BACKEND_PORT`     | `backendPort`       |
-| `MCP_PLANE_MCP_PORT`         | `mcpPort`           |
-| `MCP_PLANE_IMAGE_TAG`        | `imageTag`          |
-| `MCP_PLANE_HEALTH_TIMEOUT`   | `healthTimeoutSeconds` |
-| `MCP_PLANE_SKIP_START`       | `skipStart`         |
-| `MCP_PLANE_SKIP_HEALTH_CHECK`| `skipHealthCheck`   |
-| `MCP_PLANE_LOG_DIR`          | `logDir`            |
-| `MCP_PLANE_PROFILE`          | `profile`           |
+| Variable                      | Config Key             |
+| ----------------------------- | ---------------------- |
+| `PLANE_API_KEY`               | `apiKey`               |
+| `PLANE_WORKSPACE_SLUG`        | `workspaceSlug`        |
+| `MCP_PLANE_CONTAINER_NAME`    | `containerName`        |
+| `MCP_PLANE_FRONTEND_PORT`     | `frontendPort`         |
+| `MCP_PLANE_BACKEND_PORT`      | `backendPort`          |
+| `MCP_PLANE_MCP_PORT`          | `mcpPort`              |
+| `MCP_PLANE_IMAGE_TAG`         | `imageTag`             |
+| `MCP_PLANE_HEALTH_TIMEOUT`    | `healthTimeoutSeconds` |
+| `MCP_PLANE_SKIP_START`        | `skipStart`            |
+| `MCP_PLANE_SKIP_HEALTH_CHECK` | `skipHealthCheck`      |
+| `MCP_PLANE_LOG_DIR`           | `logDir`               |
+| `MCP_PLANE_PROFILE`           | `profile`              |
 
 ## Error Handling
 
@@ -237,10 +236,10 @@ On fatal errors, structured JSON is written to `~/.mcp-plane-local/errors/`:
 
 The launcher stores generated files in your home directory:
 
-| OS          | Path                                     |
-| ----------- | ---------------------------------------- |
-| macOS/Linux | `~/.mcp-plane-local/`                    |
-| Windows     | `C:\Users\<username>\.mcp-plane-local\`  |
+| OS          | Path                                    |
+| ----------- | --------------------------------------- |
+| macOS/Linux | `~/.mcp-plane-local/`                   |
+| Windows     | `C:\Users\<username>\.mcp-plane-local\` |
 
 Directory structure:
 

@@ -6,8 +6,8 @@ Draft
 
 ## Epic
 
-Allow users to define multiple backend profiles in configuration.
-They can choose one at launch time and avoid editing config files by hand.
+Allow users to define multiple backend profiles in configuration. They can
+choose one at launch time and avoid editing config files by hand.
 
 ## Outcomes / Acceptance Criteria
 
@@ -15,8 +15,10 @@ They can choose one at launch time and avoid editing config files by hand.
    - For example `profile.default`.
 2. A profile can override backend URL, ports, and credentials.
 3. Users can select a profile via CLI flag and see the active profile in logs.
-4. The config precedence order remains predictable for users who do not use profiles.
+4. The config precedence order remains predictable for users who do not use
+   profiles.
 
 ## Related PRD Sections
 
-- Post-MVP Enhancements: multiple backend profiles with profile selection at runtime.
+- Post-MVP Enhancements: multiple backend profiles with profile selection at
+  runtime.

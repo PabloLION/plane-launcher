@@ -37,7 +37,10 @@ const TIMEOUT = Number.parseInt(process.env.TIMEOUT ?? "120", 10);
 const SKIP_E2E = process.env.SKIP_E2E === "true";
 const FRESH_DB = process.env.FRESH_DB === "true";
 const HEADED = process.env.HEADED !== "false"; // Default true
-const COMPOSE_FILE = path.join(os.homedir(), ".mcp-plane-local/docker/compose.yaml");
+const COMPOSE_FILE = path.join(
+  os.homedir(),
+  ".mcp-plane-local/docker/compose.yaml",
+);
 
 // State
 let launcherProcess: ChildProcess | null = null;
@@ -103,7 +106,10 @@ async function runCommand(
  * Wait for URL to respond with success status.
  * Returns the time taken in seconds, or -1 if timeout.
  */
-async function waitForUrl(url: string, timeoutSeconds: number): Promise<number> {
+async function waitForUrl(
+  url: string,
+  timeoutSeconds: number,
+): Promise<number> {
   const startTime = Date.now();
   const timeoutMs = timeoutSeconds * 1000;
 
@@ -151,7 +157,11 @@ async function waitForApiReady(
       lastStatus = response.status;
 
       // API is ready if we get any response that's not 502/503/504 (gateway errors)
-      if (response.status !== 502 && response.status !== 503 && response.status !== 504) {
+      if (
+        response.status !== 502 &&
+        response.status !== 503 &&
+        response.status !== 504
+      ) {
         const timeTaken = (Date.now() - startTime) / 1000;
         console.log(
           `      API ready! (status: ${response.status}, took: ${timeTaken.toFixed(1)}s)`,
@@ -167,7 +177,9 @@ async function waitForApiReady(
   }
 
   const timeTaken = (Date.now() - startTime) / 1000;
-  console.log(`      API timeout after ${timeTaken.toFixed(1)}s (last status: ${lastStatus})`);
+  console.log(
+    `      API timeout after ${timeTaken.toFixed(1)}s (last status: ${lastStatus})`,
+  );
   return { ready: false, timeTaken };
 }
 
@@ -234,7 +246,9 @@ async function main(): Promise<void> {
   const dockerRunning = await checkDockerEngine();
   if (!dockerRunning) {
     console.error("ERROR: Docker engine is not running.");
-    console.error("Please start Docker Desktop or the Docker daemon and try again.");
+    console.error(
+      "Please start Docker Desktop or the Docker daemon and try again.",
+    );
     process.exit(1);
   }
   console.log("      Docker engine is running.");
@@ -254,7 +268,9 @@ async function main(): Promise<void> {
     const envTestLocal = path.join(process.cwd(), ".env.test.local");
     if (fs.existsSync(envTestLocal)) {
       fs.unlinkSync(envTestLocal);
-      console.log("      Old .env.test.local deleted (token invalid with fresh DB).");
+      console.log(
+        "      Old .env.test.local deleted (token invalid with fresh DB).",
+      );
     }
     console.log("");
   }
@@ -296,10 +312,14 @@ async function main(): Promise<void> {
   console.log("");
 
   // Run launcher in background
-  launcherProcess = spawn("node", ["dist/launcher.js", "--health-timeout", String(TIMEOUT)], {
-    stdio: "inherit",
-    detached: false,
-  });
+  launcherProcess = spawn(
+    "node",
+    ["dist/launcher.js", "--health-timeout", String(TIMEOUT)],
+    {
+      stdio: "inherit",
+      detached: false,
+    },
+  );
 
   // Wait for frontend to be ready
   console.log(`      Waiting for frontend at ${FRONTEND_URL} ...`);
@@ -320,7 +340,9 @@ async function main(): Promise<void> {
 
   if (!apiResult.ready) {
     console.error("      ERROR: API failed to become ready");
-    console.error("      The database migrations may have failed or are taking too long.");
+    console.error(
+      "      The database migrations may have failed or are taking too long.",
+    );
     cleanup();
     process.exit(1);
   }
@@ -329,7 +351,9 @@ async function main(): Promise<void> {
   console.log("      Initialization complete!");
   console.log(`      - Frontend: ${frontendTime.toFixed(1)}s`);
   console.log(`      - API ready: ${apiResult.timeTaken.toFixed(1)}s`);
-  console.log(`      - Total: ${(frontendTime + apiResult.timeTaken).toFixed(1)}s`);
+  console.log(
+    `      - Total: ${(frontendTime + apiResult.timeTaken).toFixed(1)}s`,
+  );
   console.log("");
 
   // Step 5: Run tests or open browser
@@ -367,9 +391,13 @@ async function main(): Promise<void> {
 
     // Run setup script first (creates workspace, API token)
     console.log("      Running setup script...");
-    const setupResult = await runCommand("npx", ["tsx", "scripts/setup-test-env.ts"], {
-      env: testEnv,
-    });
+    const setupResult = await runCommand(
+      "npx",
+      ["tsx", "scripts/setup-test-env.ts"],
+      {
+        env: testEnv,
+      },
+    );
 
     if (setupResult !== 0) {
       console.log(`      Setup script failed with exit code: ${setupResult}`);
@@ -386,7 +414,9 @@ async function main(): Promise<void> {
     );
 
     if (integrationResult !== 0) {
-      console.log(`      Integration tests failed with exit code: ${integrationResult}`);
+      console.log(
+        `      Integration tests failed with exit code: ${integrationResult}`,
+      );
     }
 
     // Run E2E tests (visual verification)
@@ -406,7 +436,9 @@ async function main(): Promise<void> {
     } else {
       console.log("=== Smoke Test completed with issues ===");
       if (integrationResult !== 0) {
-        console.log(`  - Integration tests: FAILED (exit ${integrationResult})`);
+        console.log(
+          `  - Integration tests: FAILED (exit ${integrationResult})`,
+        );
       }
       if (smokeResult !== 0) {
         console.log(`  - Smoke tests: FAILED (exit ${smokeResult})`);
@@ -422,7 +454,9 @@ async function main(): Promise<void> {
     // Step 7: Wait for user confirmation before cleanup
     console.log("[7/7] Waiting for confirmation...");
     console.log("");
-    console.log("Press Enter to stop Plane and cleanup, or Ctrl+C to keep running.");
+    console.log(
+      "Press Enter to stop Plane and cleanup, or Ctrl+C to keep running.",
+    );
 
     // Wait for Enter key
     await new Promise<void>((resolve) => {

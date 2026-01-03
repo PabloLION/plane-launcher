@@ -57,7 +57,10 @@ test.describe("MCP Server Integration", () => {
     });
 
     // Create MCP client
-    client = new Client({ name: "mcp-test-client", version: "1.0.0" }, { capabilities: {} });
+    client = new Client(
+      { name: "mcp-test-client", version: "1.0.0" },
+      { capabilities: {} },
+    );
 
     // Connect to the server
     await client.connect(transport);
@@ -124,7 +127,10 @@ test.describe("MCP Server Integration", () => {
 
     // Log full response for debugging
     const content = result.content as Array<{ type: string; text?: string }>;
-    console.log("MCP get_projects response:", content[0]?.text?.substring(0, 500));
+    console.log(
+      "MCP get_projects response:",
+      content[0]?.text?.substring(0, 500),
+    );
 
     if (result.isError) {
       console.error("MCP tool error:", content[0]?.text);
@@ -155,12 +161,17 @@ test.describe("MCP Server Integration", () => {
       arguments: {},
     });
 
-    const projectsContent = projectsResult.content as Array<{ type: string; text?: string }>;
+    const projectsContent = projectsResult.content as Array<{
+      type: string;
+      text?: string;
+    }>;
     const responseText = projectsContent[0].text ?? "[]";
     const projectsData = JSON.parse(responseText);
 
     // Handle both array and object formats
-    const projects = Array.isArray(projectsData) ? projectsData : (projectsData.results ?? []);
+    const projects = Array.isArray(projectsData)
+      ? projectsData
+      : (projectsData.results ?? []);
 
     // Skip if no projects exist
     if (projects.length === 0) {
@@ -179,21 +190,30 @@ test.describe("MCP Server Integration", () => {
         project_id: projectId,
         issue_data: {
           name: initialIssueTitle,
-          description_html: "<p>This issue was created by the MCP integration test.</p>",
+          description_html:
+            "<p>This issue was created by the MCP integration test.</p>",
         },
       },
     });
 
     if (createResult.isError) {
-      const errorContent = createResult.content as Array<{ type: string; text?: string }>;
+      const errorContent = createResult.content as Array<{
+        type: string;
+        text?: string;
+      }>;
       console.error("MCP create_issue error:", errorContent[0]?.text);
     }
     expect(createResult.isError).not.toBe(true);
 
-    const createContent = createResult.content as Array<{ type: string; text?: string }>;
+    const createContent = createResult.content as Array<{
+      type: string;
+      text?: string;
+    }>;
     const createdIssue = JSON.parse(createContent[0].text ?? "{}");
     expect(createdIssue.id).toBeDefined();
-    console.log(`Created issue: ${createdIssue.sequence_id} - ${createdIssue.name}`);
+    console.log(
+      `Created issue: ${createdIssue.sequence_id} - ${createdIssue.name}`,
+    );
 
     // Step 2: Mark issue as done (update state)
     console.log("Step 2: Marking issue as done");
@@ -203,17 +223,27 @@ test.describe("MCP Server Integration", () => {
     });
 
     if (statesResult.isError) {
-      const errorContent = statesResult.content as Array<{ type: string; text?: string }>;
+      const errorContent = statesResult.content as Array<{
+        type: string;
+        text?: string;
+      }>;
       console.error("Failed to get states:", errorContent[0]?.text);
     }
     expect(statesResult.isError).not.toBe(true);
 
-    const statesContent = statesResult.content as Array<{ type: string; text?: string }>;
+    const statesContent = statesResult.content as Array<{
+      type: string;
+      text?: string;
+    }>;
     const statesData = JSON.parse(statesContent[0].text ?? "[]");
-    const states = Array.isArray(statesData) ? statesData : (statesData.results ?? []);
+    const states = Array.isArray(statesData)
+      ? statesData
+      : (statesData.results ?? []);
     console.log(
       "Available states:",
-      states.map((s: { name: string; group: string }) => `${s.name} (${s.group})`),
+      states.map(
+        (s: { name: string; group: string }) => `${s.name} (${s.group})`,
+      ),
     );
 
     // Find a "done" or "completed" state
@@ -235,11 +265,16 @@ test.describe("MCP Server Integration", () => {
     });
 
     if (updateResult.isError) {
-      const errorContent = updateResult.content as Array<{ type: string; text?: string }>;
+      const errorContent = updateResult.content as Array<{
+        type: string;
+        text?: string;
+      }>;
       console.error("Failed to update issue:", errorContent[0]?.text);
     }
     expect(updateResult.isError).not.toBe(true);
-    console.log(`Issue ${createdIssue.sequence_id} marked as: ${doneState.name}`);
+    console.log(
+      `Issue ${createdIssue.sequence_id} marked as: ${doneState.name}`,
+    );
 
     // Step 3: Get the completion timestamp
     const completionTime = formatTimestamp();
@@ -261,12 +296,21 @@ test.describe("MCP Server Integration", () => {
     });
 
     if (verifyResult.isError) {
-      const errorContent = verifyResult.content as Array<{ type: string; text?: string }>;
-      console.error("MCP create verification issue error:", errorContent[0]?.text);
+      const errorContent = verifyResult.content as Array<{
+        type: string;
+        text?: string;
+      }>;
+      console.error(
+        "MCP create verification issue error:",
+        errorContent[0]?.text,
+      );
     }
     expect(verifyResult.isError).not.toBe(true);
 
-    const verifyContent = verifyResult.content as Array<{ type: string; text?: string }>;
+    const verifyContent = verifyResult.content as Array<{
+      type: string;
+      text?: string;
+    }>;
     const verificationIssue = JSON.parse(verifyContent[0].text ?? "{}");
     expect(verificationIssue.id).toBeDefined();
     expect(verificationIssue.name).toContain(nonce);
@@ -276,7 +320,10 @@ test.describe("MCP Server Integration", () => {
     );
 
     // Step 5: Verify we can retrieve the issue and it contains the nonce
-    if (verificationIssue.project__identifier && verificationIssue.sequence_id) {
+    if (
+      verificationIssue.project__identifier &&
+      verificationIssue.sequence_id
+    ) {
       const getResult = await client.callTool({
         name: "get_issue_using_readable_identifier",
         arguments: {
@@ -287,7 +334,10 @@ test.describe("MCP Server Integration", () => {
 
       expect(getResult.isError).not.toBe(true);
 
-      const getContent = getResult.content as Array<{ type: string; text?: string }>;
+      const getContent = getResult.content as Array<{
+        type: string;
+        text?: string;
+      }>;
       const retrievedIssue = JSON.parse(getContent[0].text ?? "{}");
 
       expect(retrievedIssue.name).toContain(nonce);

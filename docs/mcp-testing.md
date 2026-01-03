@@ -2,8 +2,8 @@
 
 ## Overview
 
-This document explains how MCP (Model Context Protocol) servers are tested
-and how we test our launcher's integration with `@makeplane/plane-mcp-server`.
+This document explains how MCP (Model Context Protocol) servers are tested and
+how we test our launcher's integration with `@makeplane/plane-mcp-server`.
 
 ## Architecture
 
@@ -33,11 +33,11 @@ and how we test our launcher's integration with `@makeplane/plane-mcp-server`.
 
 **Test Categories** describe HOW tests run:
 
-| Category | Browser | Speed | Isolation |
-|----------|---------|-------|-----------|
-| Unit | No | Fast (ms) | Full isolation, mocked dependencies |
-| Integration | No | Medium (s) | Real API, no browser |
-| E2E | Yes | Slow (min) | Full system, real browser |
+| Category    | Browser | Speed      | Isolation                           |
+| ----------- | ------- | ---------- | ----------------------------------- |
+| Unit        | No      | Fast (ms)  | Full isolation, mocked dependencies |
+| Integration | No      | Medium (s) | Real API, no browser                |
+| E2E         | Yes     | Slow (min) | Full system, real browser           |
 
 **Test Qualifiers** describe the PURPOSE:
 
@@ -149,8 +149,8 @@ Test visual verification in browser:
 
 ### Key Insight: Mock Clients, Not Real AI Agents
 
-MCP servers are tested using **programmatic mock clients**, not actual AI
-agents like Claude or Codex. The official `@modelcontextprotocol/sdk` provides:
+MCP servers are tested using **programmatic mock clients**, not actual AI agents
+like Claude or Codex. The official `@modelcontextprotocol/sdk` provides:
 
 - `Client` class - Connect to and interact with MCP servers
 - `InMemoryTransport` - In-process communication for fast unit tests
@@ -216,7 +216,9 @@ const client = await connectToMcpServer({
 
 // 2. List available tools
 const tools = await client.listTools();
-expect(tools).toContainEqual(expect.objectContaining({ name: "list_projects" }));
+expect(tools).toContainEqual(
+  expect.objectContaining({ name: "list_projects" }),
+);
 
 // 3. Test read operations
 const projects = await client.callTool({ name: "get_projects", arguments: {} });
@@ -260,32 +262,34 @@ const verificationIssue = await client.callTool({
 
 The project uses two separate Plane workspaces:
 
-| Workspace           | Slug                   | Purpose                    |
-| ------------------- | ---------------------- | -------------------------- |
-| Plane Launcher      | `plane-launcher`       | Project management         |
-| Plane Launcher Test | `plane-launcher-test`  | Automated smoke tests      |
+| Workspace           | Slug                  | Purpose               |
+| ------------------- | --------------------- | --------------------- |
+| Plane Launcher      | `plane-launcher`      | Project management    |
+| Plane Launcher Test | `plane-launcher-test` | Automated smoke tests |
 
 ### Configuration Files
 
-- **`.mcp.json`** - MCP server config for project management
-  (uses `plane-launcher` workspace)
-- **`.env.test.local`** - Test credentials, auto-generated
-  (uses `plane-launcher-test` workspace)
+- **`.mcp.json`** - MCP server config for project management (uses
+  `plane-launcher` workspace)
+- **`.env.test.local`** - Test credentials, auto-generated (uses
+  `plane-launcher-test` workspace)
 
 ### Setup Script
 
-The setup script (`scripts/setup-test-env.ts`) creates the test workspace
-and API token:
+The setup script (`scripts/setup-test-env.ts`) creates the test workspace and
+API token:
 
 ```bash
 npm run setup:test-env
 ```
 
-This generates `.env.test.local` with credentials for the `plane-launcher-test` workspace.
+This generates `.env.test.local` with credentials for the `plane-launcher-test`
+workspace.
 
 ## Environment Setup for Integration Tests
 
-Integration tests depend on environment configuration. This is standard practice:
+Integration tests depend on environment configuration. This is standard
+practice:
 
 - `.env.test.local` - Local test credentials (created by setup script)
 - CI secrets - Injected as environment variables in CI/CD
@@ -298,11 +302,11 @@ Sources:
 
 ## Tools and Libraries
 
-| Tool | Purpose | URL |
-|------|---------|-----|
-| `@modelcontextprotocol/sdk` | Official SDK with Client/Server | [npm](https://www.npmjs.com/package/@modelcontextprotocol/sdk) |
-| `@modelcontextprotocol/inspector` | Interactive debugging | [GitHub](https://github.com/modelcontextprotocol/inspector) |
-| `@playwright/test` | E2E browser testing | [Playwright](https://playwright.dev/) |
+| Tool                              | Purpose                         | URL                                                            |
+| --------------------------------- | ------------------------------- | -------------------------------------------------------------- |
+| `@modelcontextprotocol/sdk`       | Official SDK with Client/Server | [npm](https://www.npmjs.com/package/@modelcontextprotocol/sdk) |
+| `@modelcontextprotocol/inspector` | Interactive debugging           | [GitHub](https://github.com/modelcontextprotocol/inspector)    |
+| `@playwright/test`                | E2E browser testing             | [Playwright](https://playwright.dev/)                          |
 
 ## References
 
