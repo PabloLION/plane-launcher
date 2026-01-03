@@ -12,10 +12,12 @@ by priority.
 Streamlined onboarding for first-time users. Handles workspace creation, API
 token generation, and config file setup automatically.
 
-| Story | Title                      | Status | Issue  |
-| ----- | -------------------------- | ------ | ------ |
-| 6.1   | Playwright onboarding flow | Draft  | DEV-11 |
-| 6.2   | Manual credential flags    | Draft  | DEV-9  |
+| Story | Title                         | Status | Issue  |
+| ----- | ----------------------------- | ------ | ------ |
+| 6.1   | Smart Prerequisites Detection | Draft  | -      |
+| 6.2   | Playwright Browser Onboarding | Draft  | DEV-11 |
+| 6.3   | Config File Generation        | Draft  | -      |
+| 6.4   | Manual Credential CLI Flags   | Draft  | DEV-9  |
 
 ---
 

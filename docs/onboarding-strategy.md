@@ -86,8 +86,8 @@ Write `.mcp.json`:
 
 ## Related Issues
 
-- **DEV-11** (High): Primary onboarding → Story 6.1
-- **DEV-9** (Medium): Manual flags → Story 6.2
+- **DEV-11** (High): Primary onboarding → Story 6.2 (Playwright Browser Onboarding)
+- **DEV-9** (Medium): Manual flags → Story 6.4 (Manual Credential CLI Flags)
 - **DEV-8** (Low): CLI-only fallback → Blocked (no API for workspace creation)
 
 See [Epic 6: User Onboarding](prd/epic-6.user-onboarding.md) for full details.

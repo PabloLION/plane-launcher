@@ -38,13 +38,15 @@ These operations require browser automation (Playwright). See
 
 ## Stories
 
-| Story | Title                       | Priority |
-| ----- | --------------------------- | -------- |
-| 6.1   | Playwright onboarding flow  | High     |
-| 6.2   | Manual credential CLI flags | Medium   |
+| Story | Title                         | Priority |
+| ----- | ----------------------------- | -------- |
+| 6.1   | Smart Prerequisites Detection | High     |
+| 6.2   | Playwright Browser Onboarding | High     |
+| 6.3   | Config File Generation        | High     |
+| 6.4   | Manual Credential CLI Flags   | Medium   |
 
-**Blocked:** Story 6.3 (CLI-only fallback) moved to backlog - requires API for
-workspace creation which doesn't exist.
+**Blocked:** CLI-only fallback moved to backlog - requires API for workspace
+creation which doesn't exist.
 
 ## Related PRD Sections
 
