@@ -37,7 +37,19 @@ async function runInit(config: ResolvedLauncherConfig): Promise<void> {
     await ensurePlaneContainers(config);
   }
 
-  if (result.needsBrowserOnboarding) {
+  if (result.hasManualCredentials && result.needsConfigGeneration) {
+    // Manual credentials provided via CLI - skip browser, just write config
+    info("\nUsing manual credentials (--api-key and --workspace-slug)...");
+    await writeConfigs(
+      {
+        workspaceSlug: config.workspaceSlug || "",
+        userEmail: "",
+        apiToken: config.apiKey || "",
+      },
+      config.frontendUrl,
+      config.backendUrl,
+    );
+  } else if (result.needsBrowserOnboarding) {
     info("\nStarting browser onboarding...");
     try {
       const credentials = await runOnboarding(config);

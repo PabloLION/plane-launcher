@@ -127,4 +127,47 @@ describe("detectPrerequisites", () => {
 
     expect(result.status.dockerRunning).toBe(false);
   });
+
+  it("returns hasManualCredentials true when both apiKey and workspaceSlug provided", async () => {
+    const config = {
+      ...buildDefaultConfig(),
+      apiKey: "test-api-key",
+      workspaceSlug: "test-workspace",
+    };
+    const result = await detectPrerequisites(config, testDir);
+
+    expect(result.hasManualCredentials).toBe(true);
+  });
+
+  it("returns hasManualCredentials false when only apiKey provided", async () => {
+    const config = {
+      ...buildDefaultConfig(),
+      apiKey: "test-api-key",
+    };
+    const result = await detectPrerequisites(config, testDir);
+
+    expect(result.hasManualCredentials).toBe(false);
+  });
+
+  it("returns hasManualCredentials false when only workspaceSlug provided", async () => {
+    const config = {
+      ...buildDefaultConfig(),
+      workspaceSlug: "test-workspace",
+    };
+    const result = await detectPrerequisites(config, testDir);
+
+    expect(result.hasManualCredentials).toBe(false);
+  });
+
+  it("returns needsBrowserOnboarding false when hasManualCredentials true", async () => {
+    const config = {
+      ...buildDefaultConfig(),
+      apiKey: "test-api-key",
+      workspaceSlug: "test-workspace",
+    };
+    const result = await detectPrerequisites(config, testDir);
+
+    expect(result.hasManualCredentials).toBe(true);
+    expect(result.needsBrowserOnboarding).toBe(false);
+  });
 });

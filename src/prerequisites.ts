@@ -19,6 +19,7 @@ export interface PrerequisiteResult {
   status: PrerequisiteStatus;
   needsBrowserOnboarding: boolean;
   needsConfigGeneration: boolean;
+  hasManualCredentials: boolean;
   allReady: boolean;
 }
 
@@ -107,20 +108,27 @@ export async function detectPrerequisites(
     mcpConfigExists,
   };
 
+  // Check if user provided both credentials manually (via CLI or config)
+  const hasManualCredentials =
+    Boolean(config.apiKey?.trim()) && Boolean(config.workspaceSlug?.trim());
+
+  // Skip browser onboarding if manual credentials provided OR workspace verified
   const needsBrowserOnboarding =
-    !tokenExists || workspaceExists === false || workspaceExists === null;
+    !hasManualCredentials &&
+    (!tokenExists || workspaceExists === false || workspaceExists === null);
   const needsConfigGeneration = !mcpConfigExists;
   const allReady =
     dockerRunning &&
     planeStatus.healthy &&
     tokenExists &&
-    workspaceExists === true &&
+    (workspaceExists === true || hasManualCredentials) &&
     mcpConfigExists;
 
   return {
     status,
     needsBrowserOnboarding,
     needsConfigGeneration,
+    hasManualCredentials,
     allReady,
   };
 }
@@ -160,6 +168,10 @@ export function printPrerequisiteStatus(result: PrerequisiteResult): void {
     `  ${status.mcpConfigExists ? "✓" : "✗"} .mcp.json ${status.mcpConfigExists ? "exists" : "not found"}`,
   );
 
+  if (result.hasManualCredentials) {
+    info("\n  ✓ Manual credentials provided (--api-key and --workspace-slug)");
+  }
+
   if (result.allReady) {
     info("\nAll prerequisites satisfied. Ready to use.");
   } else {
@@ -171,10 +183,12 @@ export function printPrerequisiteStatus(result: PrerequisiteResult): void {
       warn("  - Start Plane containers (run `plane-launcher` first)");
     }
     if (result.needsBrowserOnboarding) {
-      warn("  - Complete browser onboarding (Story 6.2)");
+      warn(
+        "  - Complete browser onboarding or provide --api-key and --workspace-slug",
+      );
     }
     if (result.needsConfigGeneration) {
-      warn("  - Generate .mcp.json config (Story 6.3)");
+      warn("  - Generate .mcp.json config");
     }
   }
 }
