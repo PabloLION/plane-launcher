@@ -1,8 +1,22 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const execMock = vi.hoisted(() => vi.fn());
 const spawnMock = vi.hoisted(() => vi.fn());
@@ -50,7 +64,9 @@ describe("launcher error integration", () => {
     // Verify error file was written
     expect(existsSync(errorDir)).toBe(true);
     const files = readdirSync(errorDir);
-    const errorFiles = files.filter((f) => f.startsWith("error-") && f.endsWith(".json"));
+    const errorFiles = files.filter(
+      (f) => f.startsWith("error-") && f.endsWith(".json"),
+    );
     expect(errorFiles.length).toBe(1);
 
     // Verify error content
@@ -75,12 +91,21 @@ describe("launcher error integration", () => {
     const { main } = await import("./launcher.js");
 
     // Run launcher with invalid port (triggers validation error)
-    await main(["node", "launcher.js", "--backend-port", "99999", "--log-dir", errorDir]);
+    await main([
+      "node",
+      "launcher.js",
+      "--backend-port",
+      "99999",
+      "--log-dir",
+      errorDir,
+    ]);
 
     // Verify error file was written
     expect(existsSync(errorDir)).toBe(true);
     const files = readdirSync(errorDir);
-    const errorFiles = files.filter((f) => f.startsWith("error-") && f.endsWith(".json"));
+    const errorFiles = files.filter(
+      (f) => f.startsWith("error-") && f.endsWith(".json"),
+    );
     expect(errorFiles.length).toBe(1);
 
     // Verify error content has required fields
@@ -242,7 +267,9 @@ describe("launcher error write failure", () => {
 
     // Verify error file was written with the non-Error value
     const files = readdirSync(errorDir);
-    const errorFiles = files.filter((f) => f.startsWith("error-") && f.endsWith(".json"));
+    const errorFiles = files.filter(
+      (f) => f.startsWith("error-") && f.endsWith(".json"),
+    );
     expect(errorFiles.length).toBe(1);
 
     const errorPath = join(errorDir, errorFiles[0]);

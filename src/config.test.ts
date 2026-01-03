@@ -244,7 +244,12 @@ describe("profile resolution", () => {
     const tomlPath = join(tmp, "config.toml");
     writeFileSync(
       tomlPath,
-      ["backend_port = 9000", "", "[profile.unused]", "backend_port = 8000"].join("\n"),
+      [
+        "backend_port = 9000",
+        "",
+        "[profile.unused]",
+        "backend_port = 8000",
+      ].join("\n"),
     );
 
     const result = await resolveConfig({

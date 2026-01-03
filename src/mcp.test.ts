@@ -52,23 +52,29 @@ describe("launchMcpServer", () => {
     spawnMock.mockReturnValue(child);
 
     // Capture the signal handlers registered on process
-    const signalHandlers: Record<string, (...args: unknown[]) => void> = {};
+    const signalHandlers: Partial<
+      Record<NodeJS.Signals, NodeJS.SignalsListener>
+    > = {};
     const originalOn = process.on.bind(process);
     const originalOff = process.off.bind(process);
 
-    vi.spyOn(process, "on").mockImplementation((event: string, handler: () => void) => {
-      if (event === "SIGINT" || event === "SIGTERM") {
-        signalHandlers[event] = handler;
-      }
-      return originalOn(event, handler);
-    });
+    vi.spyOn(process, "on").mockImplementation(
+      (event: string | symbol, handler: NodeJS.SignalsListener) => {
+        if (event === "SIGINT" || event === "SIGTERM") {
+          signalHandlers[event] = handler;
+        }
+        return originalOn(event as NodeJS.Signals, handler);
+      },
+    );
 
-    vi.spyOn(process, "off").mockImplementation((event: string, handler: () => void) => {
-      if (event === "SIGINT" || event === "SIGTERM") {
-        delete signalHandlers[event];
-      }
-      return originalOff(event, handler);
-    });
+    vi.spyOn(process, "off").mockImplementation(
+      (event: string | symbol, handler: NodeJS.SignalsListener) => {
+        if (event === "SIGINT" || event === "SIGTERM") {
+          delete signalHandlers[event];
+        }
+        return originalOff(event as NodeJS.Signals, handler);
+      },
+    );
 
     onceMock.mockImplementation((_emitter, event) => {
       if (event === "exit") {
@@ -79,7 +85,9 @@ describe("launchMcpServer", () => {
             signalHandlers.SIGINT("SIGINT");
           }
         }, 10);
-        return new Promise((resolve) => setTimeout(() => resolve([0, null]), 50));
+        return new Promise((resolve) =>
+          setTimeout(() => resolve([0, null]), 50),
+        );
       }
       return new Promise(() => {});
     });
@@ -95,13 +103,17 @@ describe("launchMcpServer", () => {
     const child = { killed: true, kill: vi.fn() };
     spawnMock.mockReturnValue(child);
 
-    const signalHandlers: Record<string, (...args: unknown[]) => void> = {};
-    vi.spyOn(process, "on").mockImplementation((event: string, handler: () => void) => {
-      if (event === "SIGINT" || event === "SIGTERM") {
-        signalHandlers[event] = handler;
-      }
-      return process;
-    });
+    const signalHandlers: Partial<
+      Record<NodeJS.Signals, NodeJS.SignalsListener>
+    > = {};
+    vi.spyOn(process, "on").mockImplementation(
+      (event: string | symbol, handler: NodeJS.SignalsListener) => {
+        if (event === "SIGINT" || event === "SIGTERM") {
+          signalHandlers[event] = handler;
+        }
+        return process;
+      },
+    );
 
     vi.spyOn(process, "off").mockImplementation(() => process);
 
@@ -112,7 +124,9 @@ describe("launchMcpServer", () => {
             signalHandlers.SIGINT("SIGINT");
           }
         }, 10);
-        return new Promise((resolve) => setTimeout(() => resolve([0, null]), 50));
+        return new Promise((resolve) =>
+          setTimeout(() => resolve([0, null]), 50),
+        );
       }
       return new Promise(() => {});
     });

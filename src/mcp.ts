@@ -9,7 +9,9 @@ export interface McpLaunchOptions {
   env?: Record<string, string>;
 }
 
-export async function launchMcpServer(options: McpLaunchOptions): Promise<void> {
+export async function launchMcpServer(
+  options: McpLaunchOptions,
+): Promise<void> {
   const command = options.command ?? "npx";
   const args = options.args ?? ["-y", "@makeplane/plane-mcp-server"];
   const child = spawn(command, args, {
@@ -39,7 +41,9 @@ export async function launchMcpServer(options: McpLaunchOptions): Promise<void> 
           info("MCP server exited cleanly.");
           return;
         }
-        throw new Error(`MCP server exited with code ${code ?? "null"} signal ${signal ?? "none"}`);
+        throw new Error(
+          `MCP server exited with code ${code ?? "null"} signal ${signal ?? "none"}`,
+        );
       }),
     ]);
   } finally {

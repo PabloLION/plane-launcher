@@ -7,27 +7,30 @@
   "types": "dist/launcher.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "check": "npm run check:code && npm run check:types && npm run check:md",
+    "check:code": "biome check .",
+    "check:md": "markdownlint \"**/*.md\" --ignore node_modules --ignore .bmad-core",
+    "check:types": "tsc --noEmit",
     "clean": "rm -rf dist",
     "dev": "tsx watch src/launcher.ts",
-    "format": "biome format --write .",
-    "format:check": "biome format --write=false .",
-    "lint": "biome lint .",
-    "lint:md": "markdownlint \"**/*.md\" --ignore node_modules",
+    "docker:build": "docker build -t mcp-plane-local .",
+    "docker:run": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ~/.mcp-plane-local:/root/.mcp-plane-local -p 9143:9143 -p 9144:9144 -p 9145:9145 mcp-plane-local",
+    "fix": "npm run fix:code && npm run fix:md",
+    "fix:code": "biome check --write .",
+    "fix:md": "markdownlint --fix \"**/*.md\" --ignore node_modules --ignore .bmad-core",
     "prepare": "husky",
     "prepublishOnly": "npm run build",
+    "setup:test-env": "tsx scripts/setup-test-env.ts",
+    "smoke": "FRESH_DB=true tsx tests/smoke-test.ts",
+    "smoke:keep-db": "tsx tests/smoke-test.ts",
+    "smoke:quick": "SKIP_E2E=true tsx tests/smoke-test.ts",
     "start": "node dist/launcher.js",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest --passWithNoTests",
     "test:coverage": "vitest run --coverage --passWithNoTests",
     "test:e2e": "playwright test tests/e2e/",
     "test:e2e:ui": "playwright test tests/e2e/ --ui",
     "test:integration": "playwright test tests/integration/",
-    "setup:test-env": "tsx scripts/setup-test-env.ts",
-    "docker:build": "docker build -t mcp-plane-local .",
-    "docker:run": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ~/.mcp-plane-local:/root/.mcp-plane-local -p 9143:9143 -p 9144:9144 -p 9145:9145 mcp-plane-local",
-    "smoke": "FRESH_DB=true tsx tests/smoke-test.ts",
-    "smoke:quick": "SKIP_E2E=true tsx tests/smoke-test.ts",
-    "smoke:keep-db": "tsx tests/smoke-test.ts"
+    "test:watch": "vitest --passWithNoTests"
   },
   "bin": {
     "mcp-plane-local": "dist/launcher.js"
@@ -41,7 +44,7 @@
   "files": ["dist"],
   "lint-staged": {
     "*.{ts,tsx,js,json}": "biome check --write",
-    "*.md": "markdownlint --fix"
+    "*.md": "markdownlint --fix --ignore node_modules --ignore .bmad-core"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.2",
@@ -52,6 +55,7 @@
     "husky": "^9.0.10",
     "lint-staged": "^15.3.0",
     "markdownlint-cli": "^0.41.0",
+    "prettier": "^3.7.4",
     "tsx": "^4.19.1",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",

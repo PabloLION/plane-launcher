@@ -5,7 +5,11 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { error, info, warn } from "./logger.js";
-import type { LaunchResult, PlaneStatus, ResolvedLauncherConfig } from "./types.js";
+import type {
+  LaunchResult,
+  PlaneStatus,
+  ResolvedLauncherConfig,
+} from "./types.js";
 
 const COMPOSE_DIR = join(homedir(), ".mcp-plane-local", "docker");
 const COMPOSE_PATH = join(COMPOSE_DIR, "compose.yaml");
@@ -138,7 +142,9 @@ async function isContainerRunning(name: string): Promise<boolean> {
     ]);
     return stdout.trim().length > 0;
   } catch (err) {
-    throw new Error(`Failed to check docker status; is Docker running? ${String(err)}`);
+    throw new Error(
+      `Failed to check docker status; is Docker running? ${String(err)}`,
+    );
   }
 }
 
@@ -146,7 +152,10 @@ async function startCompose(): Promise<void> {
   await execFileAsync("docker", ["compose", "-f", COMPOSE_PATH, "up", "-d"]);
 }
 
-async function waitForHealth(readinessUrl: string, timeoutMs: number): Promise<void> {
+async function waitForHealth(
+  readinessUrl: string,
+  timeoutMs: number,
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   const delay = 1000;
 
@@ -163,10 +172,14 @@ async function waitForHealth(readinessUrl: string, timeoutMs: number): Promise<v
     }
     await new Promise((r) => setTimeout(r, delay));
   }
-  throw new Error(`Plane backend not healthy after ${Math.round(timeoutMs / 1000)}s`);
+  throw new Error(
+    `Plane backend not healthy after ${Math.round(timeoutMs / 1000)}s`,
+  );
 }
 
-export async function ensurePlaneContainers(config: ResolvedLauncherConfig): Promise<LaunchResult> {
+export async function ensurePlaneContainers(
+  config: ResolvedLauncherConfig,
+): Promise<LaunchResult> {
   if (config.skipHealthCheck) {
     info("Skipping health checks and Docker management per config.");
     return { startedPlane: false, reusedPlane: false };
@@ -181,7 +194,9 @@ export async function ensurePlaneContainers(config: ResolvedLauncherConfig): Pro
       return { startedPlane: false, reusedPlane: true };
     } catch (err) {
       if (config.skipStart) {
-        throw new Error(`Plane not healthy and skip_start=true; aborting. ${String(err)}`);
+        throw new Error(
+          `Plane not healthy and skip_start=true; aborting. ${String(err)}`,
+        );
       }
       warn("Plane running but not healthy; attempting restart.");
     }
@@ -203,7 +218,9 @@ export async function ensurePlaneContainers(config: ResolvedLauncherConfig): Pro
   return { startedPlane: true, reusedPlane: false };
 }
 
-export async function checkPlaneStatus(config: ResolvedLauncherConfig): Promise<PlaneStatus> {
+export async function checkPlaneStatus(
+  config: ResolvedLauncherConfig,
+): Promise<PlaneStatus> {
   const containerName = getContainerName(config);
   const containersRunning = await isContainerRunning(containerName);
   if (!containersRunning) {

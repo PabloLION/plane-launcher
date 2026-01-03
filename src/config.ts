@@ -6,7 +6,11 @@ import { join } from "node:path";
 import { parse as parseToml } from "toml";
 
 import { info } from "./logger.js";
-import type { LauncherConfig, ProfileOverrides, ResolvedLauncherConfig } from "./types.js";
+import type {
+  LauncherConfig,
+  ProfileOverrides,
+  ResolvedLauncherConfig,
+} from "./types.js";
 
 const DEFAULT_CONTAINER_NAME = "plane-singleton";
 const DEFAULT_FRONTEND_PORT = 9144;
@@ -184,7 +188,9 @@ async function readTomlConfig(path: string): Promise<TomlConfigResult> {
   if (profileSection && typeof profileSection === "object") {
     for (const [name, profileRaw] of Object.entries(profileSection)) {
       if (profileRaw && typeof profileRaw === "object") {
-        profiles[name] = normalizeProfile(profileRaw as Record<string, unknown>);
+        profiles[name] = normalizeProfile(
+          profileRaw as Record<string, unknown>,
+        );
       }
     }
   }
@@ -244,8 +250,14 @@ function finalizeConfig(partial: LauncherConfig): ResolvedLauncherConfig {
 
 function coerceAndValidate(config: PartialConfig): LauncherConfig {
   const containerName = config.containerName?.trim() || DEFAULT_CONTAINER_NAME;
-  const frontendPort = parsePort(config.frontendPort ?? DEFAULT_FRONTEND_PORT, "frontendPort");
-  const backendPort = parsePort(config.backendPort ?? DEFAULT_BACKEND_PORT, "backendPort");
+  const frontendPort = parsePort(
+    config.frontendPort ?? DEFAULT_FRONTEND_PORT,
+    "frontendPort",
+  );
+  const backendPort = parsePort(
+    config.backendPort ?? DEFAULT_BACKEND_PORT,
+    "backendPort",
+  );
   const mcpPort = parsePort(config.mcpPort ?? DEFAULT_MCP_PORT, "mcpPort");
   const healthTimeoutSeconds = parsePort(
     config.healthTimeoutSeconds ?? DEFAULT_HEALTH_TIMEOUT_SECONDS,
@@ -253,17 +265,21 @@ function coerceAndValidate(config: PartialConfig): LauncherConfig {
   );
 
   const frontendUrl =
-    config.frontendUrl === DEFAULT_FRONTEND_URL && frontendPort !== DEFAULT_FRONTEND_PORT
+    config.frontendUrl === DEFAULT_FRONTEND_URL &&
+    frontendPort !== DEFAULT_FRONTEND_PORT
       ? `http://localhost:${frontendPort}`
       : (config.frontendUrl ?? `http://localhost:${frontendPort}`);
 
   const backendUrl =
-    config.backendUrl === DEFAULT_BACKEND_URL && backendPort !== DEFAULT_BACKEND_PORT
+    config.backendUrl === DEFAULT_BACKEND_URL &&
+    backendPort !== DEFAULT_BACKEND_PORT
       ? `http://localhost:${backendPort}`
       : (config.backendUrl ?? `http://localhost:${backendPort}`);
 
   const logDir = config.logDir ? expandHome(config.logDir) : DEFAULT_ERROR_DIR;
-  const configPath = config.configPath ? expandHome(config.configPath) : DEFAULT_CONFIG_PATH;
+  const configPath = config.configPath
+    ? expandHome(config.configPath)
+    : DEFAULT_CONFIG_PATH;
 
   if (!logDir.trim()) {
     throw new Error("log_dir cannot be empty");
@@ -299,7 +315,8 @@ export async function resolveConfig(
   const envConfig = readEnvConfig();
 
   // Determine selected profile: CLI > env > file config
-  const profileName = cliOverrides.profile ?? envConfig.profile ?? fileConfig.profile;
+  const profileName =
+    cliOverrides.profile ?? envConfig.profile ?? fileConfig.profile;
 
   // Get profile overrides if a profile is selected
   let profileOverrides: ProfileOverrides = {};

@@ -21,7 +21,11 @@ export function parseCliArgs(argv = process.argv): CliPartialConfig {
     .option("--backend-port <number>", "Host port for Plane API", Number)
     .option("--mcp-port <number>", "Host port for MCP server", Number)
     .option("--image-tag <tag>", "Plane image tag")
-    .option("--health-timeout <seconds>", "Seconds to wait for Plane health", Number)
+    .option(
+      "--health-timeout <seconds>",
+      "Seconds to wait for Plane health",
+      Number,
+    )
     .option("--skip-start", "Do not auto-start Plane when health check fails")
     .option("--skip-health-check", "Skip health checks and auto-start logic")
     .option("--log-dir <path>", "Directory for structured error logs")
@@ -41,9 +45,11 @@ export function parseCliArgs(argv = process.argv): CliPartialConfig {
   if (opts.backendPort !== undefined) result.backendPort = opts.backendPort;
   if (opts.mcpPort !== undefined) result.mcpPort = opts.mcpPort;
   if (opts.imageTag) result.imageTag = opts.imageTag;
-  if (opts.healthTimeout !== undefined) result.healthTimeoutSeconds = opts.healthTimeout;
+  if (opts.healthTimeout !== undefined)
+    result.healthTimeoutSeconds = opts.healthTimeout;
   if (opts.skipStart !== undefined) result.skipStart = Boolean(opts.skipStart);
-  if (opts.skipHealthCheck !== undefined) result.skipHealthCheck = Boolean(opts.skipHealthCheck);
+  if (opts.skipHealthCheck !== undefined)
+    result.skipHealthCheck = Boolean(opts.skipHealthCheck);
   if (opts.logDir) result.logDir = opts.logDir;
   if (opts.workspaceSlug) result.workspaceSlug = opts.workspaceSlug;
   if (opts.apiKey) result.apiKey = opts.apiKey;

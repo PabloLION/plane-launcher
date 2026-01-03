@@ -2,7 +2,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const execMock = vi.hoisted(() => vi.fn());
 
@@ -94,7 +102,12 @@ describe("docker lifecycle", () => {
 
     expect(result.startedPlane).toBe(true);
     expect(composeCalls.length).toBe(1);
-    const composeFile = join(home, ".mcp-plane-local", "docker", "compose.yaml");
+    const composeFile = join(
+      home,
+      ".mcp-plane-local",
+      "docker",
+      "compose.yaml",
+    );
     expect(existsSync(composeFile)).toBe(true);
     const content = readFileSync(composeFile, "utf8");
     // AIO image maps frontend port to internal port 80
@@ -114,7 +127,9 @@ describe("docker lifecycle", () => {
     const { buildDefaultConfig } = await import("./config.js");
     const config = buildDefaultConfig();
 
-    await expect(ensurePlaneContainers({ ...config, skipStart: true })).rejects.toThrow();
+    await expect(
+      ensurePlaneContainers({ ...config, skipStart: true }),
+    ).rejects.toThrow();
 
     rmSync(home, { recursive: true, force: true });
   });
@@ -137,7 +152,9 @@ describe("docker lifecycle", () => {
     const { buildDefaultConfig } = await import("./config.js");
     const config = buildDefaultConfig();
 
-    await expect(ensurePlaneContainers(config)).rejects.toThrow(/Failed to start Plane stack/);
+    await expect(ensurePlaneContainers(config)).rejects.toThrow(
+      /Failed to start Plane stack/,
+    );
 
     rmSync(home, { recursive: true, force: true });
   });
@@ -219,7 +236,10 @@ describe("docker lifecycle", () => {
       const stdout = a.includes("ps") ? "plane-singleton\n" : "";
       cb(null, stdout, "");
     });
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Connection refused")));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("Connection refused")),
+    );
 
     const { ensurePlaneContainers } = await import("./docker.js");
     const { buildDefaultConfig } = await import("./config.js");
@@ -284,7 +304,9 @@ describe("docker lifecycle", () => {
     // After restart, container is started fresh
     expect(result.startedPlane).toBe(true);
     // Verify the warning was logged about unhealthy state
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("Plane running but not healthy"));
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("Plane running but not healthy"),
+    );
 
     warnSpy.mockRestore();
     rmSync(home, { recursive: true, force: true });
@@ -321,7 +343,9 @@ describe("docker lifecycle", () => {
 
     // Reset modules to ensure fresh import
     vi.resetModules();
-    const { ensurePlaneContainers: ensurePlaneContainers2 } = await import("./docker.js");
+    const { ensurePlaneContainers: ensurePlaneContainers2 } = await import(
+      "./docker.js"
+    );
 
     // Second run - should skip writing since content is same
     await ensurePlaneContainers2(config);
@@ -391,7 +415,10 @@ describe("checkPlaneStatus", () => {
       const stdout = a.includes("ps") ? "plane-singleton\n" : "";
       cb(null, stdout, "");
     });
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Connection refused")));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("Connection refused")),
+    );
 
     const { checkPlaneStatus } = await import("./docker.js");
     const { buildDefaultConfig } = await import("./config.js");
