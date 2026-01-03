@@ -7,14 +7,14 @@ import type { LauncherConfig } from "./types.js";
 type CliPartialConfig = Partial<LauncherConfig> & { configPath?: string };
 
 export interface ParsedArgs {
-  command: "run" | "init";
+  command: "run" | "setup";
   config: CliPartialConfig;
 }
 
 export function parseCliArgs(argv = process.argv): ParsedArgs {
-  // Check for init command before Commander parses (to avoid subcommand issues)
-  const isInit = argv.includes("init");
-  const filteredArgv = argv.filter((arg) => arg !== "init");
+  // Check for setup command before Commander parses (to avoid subcommand issues)
+  const isSetup = argv.includes("setup");
+  const filteredArgv = argv.filter((arg) => arg !== "setup");
 
   const program = new Command();
 
@@ -43,7 +43,7 @@ export function parseCliArgs(argv = process.argv): ParsedArgs {
     .option("--api-key <key>", "Plane API key")
     .option("-p, --profile <name>", "Select a named profile from config")
     .option("--headed", "Show browser window during onboarding")
-    .argument("[command]", "Command to run (init or default: run)");
+    .argument("[command]", "Command to run (setup or default: run)");
 
   program.parse(filteredArgv);
   const opts = program.opts();
@@ -68,5 +68,5 @@ export function parseCliArgs(argv = process.argv): ParsedArgs {
   if (opts.profile) result.profile = opts.profile;
   if (opts.headed !== undefined) result.headed = Boolean(opts.headed);
 
-  return { command: isInit ? "init" : "run", config: result };
+  return { command: isSetup ? "setup" : "run", config: result };
 }

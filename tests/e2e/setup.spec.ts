@@ -9,12 +9,13 @@ import { expect, test } from "@playwright/test";
 const execAsync = promisify(exec);
 
 /**
- * E2E Tests for the `plane-launcher init` command
+ * E2E Tests for the `plane-launcher setup` command
  *
  * These tests verify the Epic 6 user onboarding features:
  * - Prerequisites detection
  * - Manual credentials bypass (--api-key, --workspace-slug)
  * - Config file generation (.mcp.json)
+ * - Partial credential validation
  *
  * Prerequisites:
  * - Docker must be running
@@ -23,14 +24,14 @@ const execAsync = promisify(exec);
 
 const LAUNCHER_PATH = join(process.cwd(), "dist", "launcher.js");
 
-// Increase test timeout for init command tests (Docker operations can be slow)
-test.describe("plane-launcher init", () => {
+// Increase test timeout for setup command tests (Docker operations can be slow)
+test.describe("plane-launcher setup", () => {
   test.setTimeout(180000); // 3 minutes
 
   let testDir: string;
 
   test.beforeEach(async () => {
-    testDir = join(tmpdir(), `init-e2e-${Date.now()}`);
+    testDir = join(tmpdir(), `setup-e2e-${Date.now()}`);
     await mkdir(testDir, { recursive: true });
   });
 
@@ -41,9 +42,9 @@ test.describe("plane-launcher init", () => {
   });
 
   test("should detect prerequisites correctly", async () => {
-    // Run init command with manual credentials to avoid browser onboarding
+    // Run setup command with manual credentials to avoid browser onboarding
     const { stdout, stderr } = await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "test" --workspace-slug "test"`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "test" --workspace-slug "test"`,
       { timeout: 120000 },
     );
     const output = stdout + stderr;
@@ -59,7 +60,7 @@ test.describe("plane-launcher init", () => {
     const testWorkspace = "test-workspace";
 
     const { stdout, stderr } = await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "${testApiKey}" --workspace-slug "${testWorkspace}"`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "${testApiKey}" --workspace-slug "${testWorkspace}"`,
       { timeout: 120000 },
     );
     const output = stdout + stderr;
@@ -101,7 +102,7 @@ test.describe("plane-launcher init", () => {
     );
 
     const { stdout, stderr } = await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "key" --workspace-slug "ws"`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "key" --workspace-slug "ws"`,
       { timeout: 120000 },
     );
     const output = stdout + stderr;
@@ -121,7 +122,7 @@ test.describe("plane-launcher init", () => {
 
   test("should generate valid .mcp.json structure", async () => {
     await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "test-api-key" --workspace-slug "test-slug"`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "test-api-key" --workspace-slug "test-slug"`,
       { timeout: 120000 },
     );
 
@@ -145,11 +146,10 @@ test.describe("plane-launcher init", () => {
     ).toContain("http://localhost");
   });
 
-  test("should respect --headed flag", async () => {
-    // This test verifies the flag is accepted without error
-    // Actual headed behavior tested via unit tests
+  test("should respect --headed flag with credentials", async () => {
+    // This test verifies the flag is accepted without error when combined with credentials
     const { stdout, stderr } = await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "key" --workspace-slug "ws" --headed`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "key" --workspace-slug "ws" --headed`,
       { timeout: 120000 },
     );
     const output = stdout + stderr;
@@ -171,7 +171,7 @@ test.describe("plane-launcher init", () => {
       expect(output).toContain("--api-key");
       expect(output).toContain("--workspace-slug");
       expect(output).toContain("--headed");
-      expect(output).toContain("init");
+      expect(output).toContain("setup");
     } catch (error) {
       // Help might exit with code 0 or 1 depending on implementation
       const execError = error as { stdout?: string; stderr?: string };
@@ -181,7 +181,92 @@ test.describe("plane-launcher init", () => {
   });
 });
 
-test.describe("plane-launcher init with Plane running", () => {
+test.describe("plane-launcher setup credential validation", () => {
+  test.setTimeout(30000); // 30 seconds
+
+  let testDir: string;
+
+  test.beforeEach(async () => {
+    testDir = join(tmpdir(), `setup-cred-${Date.now()}`);
+    await mkdir(testDir, { recursive: true });
+  });
+
+  test.afterEach(async () => {
+    if (existsSync(testDir)) {
+      await rm(testDir, { recursive: true });
+    }
+  });
+
+  test("should error when only --api-key provided", async () => {
+    try {
+      await execAsync(
+        `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "test-key"`,
+        { timeout: 10000 },
+      );
+      // Should not reach here
+      expect(true).toBe(false);
+    } catch (error) {
+      const execError = error as { stdout?: string; stderr?: string };
+      const output = (execError.stdout || "") + (execError.stderr || "");
+      expect(output).toContain(
+        "Both --api-key and --workspace-slug are required together",
+      );
+      expect(output).toContain("Missing: --workspace-slug");
+    }
+  });
+
+  test("should error when only --workspace-slug provided", async () => {
+    try {
+      await execAsync(
+        `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --workspace-slug "test-ws"`,
+        { timeout: 10000 },
+      );
+      // Should not reach here
+      expect(true).toBe(false);
+    } catch (error) {
+      const execError = error as { stdout?: string; stderr?: string };
+      const output = (execError.stdout || "") + (execError.stderr || "");
+      expect(output).toContain(
+        "Both --api-key and --workspace-slug are required together",
+      );
+      expect(output).toContain("Missing: --api-key");
+    }
+  });
+});
+
+test.describe("plane-launcher run credential validation", () => {
+  test.setTimeout(30000); // 30 seconds
+
+  let testDir: string;
+
+  test.beforeEach(async () => {
+    testDir = join(tmpdir(), `run-cred-${Date.now()}`);
+    await mkdir(testDir, { recursive: true });
+  });
+
+  test.afterEach(async () => {
+    if (existsSync(testDir)) {
+      await rm(testDir, { recursive: true });
+    }
+  });
+
+  test("should error when run without credentials", async () => {
+    try {
+      await execAsync(`cd "${testDir}" && node "${LAUNCHER_PATH}"`, {
+        timeout: 10000,
+      });
+      // Should not reach here
+      expect(true).toBe(false);
+    } catch (error) {
+      const execError = error as { stdout?: string; stderr?: string };
+      const output = (execError.stdout || "") + (execError.stderr || "");
+      expect(output).toContain("Plane MCP not configured");
+      expect(output).toContain("npx mcp-plane-local setup");
+    }
+  });
+});
+
+test.describe("plane-launcher setup with Plane running", () => {
   test.skip(() => {
     // Skip if Docker/Plane not available - this is for CI environments
     try {
@@ -197,7 +282,7 @@ test.describe("plane-launcher init with Plane running", () => {
   let testDir: string;
 
   test.beforeEach(async () => {
-    testDir = join(tmpdir(), `init-plane-${Date.now()}`);
+    testDir = join(tmpdir(), `setup-plane-${Date.now()}`);
     await mkdir(testDir, { recursive: true });
   });
 
@@ -209,7 +294,7 @@ test.describe("plane-launcher init with Plane running", () => {
 
   test("should detect Plane health status", async () => {
     const { stdout, stderr } = await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" init --api-key "key" --workspace-slug "ws"`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "key" --workspace-slug "ws"`,
       { timeout: 120000 },
     );
     const output = stdout + stderr;

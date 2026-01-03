@@ -59,7 +59,16 @@ describe("launcher error integration", () => {
     const { main } = await import("./launcher.js");
 
     // Run launcher with skip-health-check false (will try Docker)
-    await main(["node", "launcher.js", "--log-dir", errorDir]);
+    await main([
+      "node",
+      "launcher.js",
+      "--log-dir",
+      errorDir,
+      "--api-key",
+      "test-key",
+      "--workspace-slug",
+      "test-workspace",
+    ]);
 
     // Verify error file was written
     expect(existsSync(errorDir)).toBe(true);
@@ -159,7 +168,14 @@ describe("launcher success paths", () => {
     });
 
     const { main } = await import("./launcher.js");
-    await main(["node", "launcher.js"]);
+    await main([
+      "node",
+      "launcher.js",
+      "--api-key",
+      "test-key",
+      "--workspace-slug",
+      "test-workspace",
+    ]);
 
     expect(process.exitCode).toBeUndefined();
 
@@ -189,7 +205,14 @@ describe("launcher success paths", () => {
     });
 
     const { main } = await import("./launcher.js");
-    await main(["node", "launcher.js"]);
+    await main([
+      "node",
+      "launcher.js",
+      "--api-key",
+      "test-key",
+      "--workspace-slug",
+      "test-workspace",
+    ]);
 
     expect(process.exitCode).toBeUndefined();
 
@@ -208,10 +231,98 @@ describe("launcher success paths", () => {
     });
 
     const { main } = await import("./launcher.js");
-    await main(["node", "launcher.js", "--skip-health-check"]);
+    await main([
+      "node",
+      "launcher.js",
+      "--skip-health-check",
+      "--api-key",
+      "test-key",
+      "--workspace-slug",
+      "test-workspace",
+    ]);
 
     expect(process.exitCode).toBeUndefined();
     expect(execMock).not.toHaveBeenCalled();
+
+    rmSync(home, { recursive: true, force: true });
+  });
+});
+
+describe("launcher credential validation", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.unstubAllGlobals();
+    execMock.mockReset();
+    spawnMock.mockReset();
+    onceMock.mockReset();
+    process.exitCode = undefined;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("errors when run command has no credentials", async () => {
+    const home = makeHome();
+
+    const { main } = await import("./launcher.js");
+    await main(["node", "launcher.js"]);
+
+    expect(process.exitCode).toBe(1);
+    // MCP spawn should not be called
+    expect(spawnMock).not.toHaveBeenCalled();
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("errors when run command has only api-key", async () => {
+    const home = makeHome();
+
+    const { main } = await import("./launcher.js");
+    await main(["node", "launcher.js", "--api-key", "test-key"]);
+
+    expect(process.exitCode).toBe(1);
+    expect(spawnMock).not.toHaveBeenCalled();
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("errors when run command has only workspace-slug", async () => {
+    const home = makeHome();
+
+    const { main } = await import("./launcher.js");
+    await main(["node", "launcher.js", "--workspace-slug", "test-workspace"]);
+
+    expect(process.exitCode).toBe(1);
+    expect(spawnMock).not.toHaveBeenCalled();
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("errors when setup command has only api-key", async () => {
+    const home = makeHome();
+
+    const { main } = await import("./launcher.js");
+    await main(["node", "launcher.js", "setup", "--api-key", "test-key"]);
+
+    expect(process.exitCode).toBe(1);
+
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it("errors when setup command has only workspace-slug", async () => {
+    const home = makeHome();
+
+    const { main } = await import("./launcher.js");
+    await main([
+      "node",
+      "launcher.js",
+      "setup",
+      "--workspace-slug",
+      "test-workspace",
+    ]);
+
+    expect(process.exitCode).toBe(1);
 
     rmSync(home, { recursive: true, force: true });
   });
@@ -243,7 +354,16 @@ describe("launcher error write failure", () => {
     const { main } = await import("./launcher.js");
 
     // Use a path that will fail to write
-    await main(["node", "launcher.js", "--log-dir", readOnlyDir]);
+    await main([
+      "node",
+      "launcher.js",
+      "--log-dir",
+      readOnlyDir,
+      "--api-key",
+      "test-key",
+      "--workspace-slug",
+      "test-workspace",
+    ]);
 
     // Should still set exit code even if error write fails
     expect(process.exitCode).toBe(1);
@@ -261,7 +381,16 @@ describe("launcher error write failure", () => {
     });
 
     const { main } = await import("./launcher.js");
-    await main(["node", "launcher.js", "--log-dir", errorDir]);
+    await main([
+      "node",
+      "launcher.js",
+      "--log-dir",
+      errorDir,
+      "--api-key",
+      "test-key",
+      "--workspace-slug",
+      "test-workspace",
+    ]);
 
     expect(process.exitCode).toBe(1);
 

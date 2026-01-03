@@ -12,6 +12,32 @@ This tool wraps and orchestrates the upstream open source projects:
 
 ## Quickstart
 
+### First-Time Setup
+
+New users should run the `setup` command to set up credentials:
+
+```bash
+# Interactive browser-based onboarding (recommended)
+npx mcp-plane-local setup
+
+# Watch the browser automation
+npx mcp-plane-local setup --headed
+
+# Or provide credentials directly (for CI/CD or existing users)
+npx mcp-plane-local setup --api-key <token> --workspace-slug <slug>
+```
+
+The `setup` command will:
+
+1. Start a local Plane stack (if not running)
+2. Open Plane in a browser and create workspace/user/API token
+3. Generate `.mcp.json` in the current directory
+4. Save credentials to `~/.mcp-plane-local/config.toml`
+
+### Running the MCP Server
+
+After setup, start the MCP server:
+
 ```bash
 # Run with defaults (requires Docker Desktop running)
 npx mcp-plane-local
@@ -112,7 +138,16 @@ This launches only the MCP server, assuming Plane is already running.
 Configuration follows precedence: **defaults < TOML file < profile < env vars <
 CLI**.
 
+### Commands
+
+| Command | Description                                    |
+| ------- | ---------------------------------------------- |
+| `run`   | Start the MCP server (default if no command)   |
+| `setup` | Set up credentials via browser or CLI flags    |
+
 ### CLI Flags
+
+#### Global Flags
 
 | Flag                  | Description                      | Default           |
 | --------------------- | -------------------------------- | ----------------- |
@@ -129,6 +164,18 @@ CLI**.
 | `--log-dir`           | Directory for error logs         | (see below)       |
 | `--workspace-slug`    | Plane workspace slug             | -                 |
 | `--api-key`           | Plane API key                    | -                 |
+
+#### Setup Command Flags
+
+| Flag               | Description                          | Default |
+| ------------------ | ------------------------------------ | ------- |
+| `--headed`         | Show browser during onboarding       | `false` |
+| `--api-key`        | Skip browser, use provided API key   | -       |
+| `--workspace-slug` | Skip browser, use provided workspace | -       |
+
+When both `--api-key` and `--workspace-slug` are provided, browser automation is
+skipped entirely. Providing only one of them will result in an error.
+Environment variables `PLANE_API_KEY` and `PLANE_WORKSPACE_SLUG` also work.
 
 Default paths:
 
@@ -301,6 +348,10 @@ docker logs plane-singleton
 
 Configure your MCP client to connect to the launcher.
 
+> **Tip:** The `setup` command generates a `.mcp.json` file in your current
+> directory with pre-configured credentials. You can copy this to your MCP
+> client's config location or merge it with existing configuration.
+
 ### Claude Desktop
 
 Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
@@ -359,6 +410,8 @@ For any MCP-compatible client, the launcher exposes:
 
 ## Documentation
 
+- [User Guide](docs/user-guide.md) - Setup flows and typical usage
+- [FAQ](docs/faq.md) - Common issues and solutions
 - [Product Requirements](docs/prd.md)
 - [Architecture](docs/architecture.md)
 

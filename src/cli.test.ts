@@ -92,10 +92,22 @@ describe("parseCliArgs", () => {
     expect(result.config.profile).toBeUndefined();
   });
 
-  it("parses init command", () => {
-    const result = parseCliArgs(["node", "mcp-plane-local", "init"]);
+  it("parses setup command", () => {
+    const result = parseCliArgs(["node", "mcp-plane-local", "setup"]);
 
-    expect(result.command).toBe("init");
+    expect(result.command).toBe("setup");
+  });
+
+  it("parses --headed flag", () => {
+    const result = parseCliArgs([
+      "node",
+      "mcp-plane-local",
+      "setup",
+      "--headed",
+    ]);
+
+    expect(result.command).toBe("setup");
+    expect(result.config.headed).toBe(true);
   });
 
   it("defaults to run command", () => {

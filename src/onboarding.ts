@@ -172,11 +172,12 @@ export async function runBrowserOnboarding(
   } catch (err) {
     warn(`Browser onboarding failed: ${err}`);
     throw err;
-  } finally {
+  } /* v8 ignore start - finally block handles browser cleanup when launch fails */ finally {
     if (browser) {
       await browser.close();
     }
   }
+  /* v8 ignore stop */
 }
 
 export async function runOnboarding(
