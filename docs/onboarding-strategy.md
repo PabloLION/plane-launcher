@@ -86,9 +86,11 @@ Write `.mcp.json`:
 
 ## Related Issues
 
-- **DEV-11** (High): Primary onboarding implementation
-- **DEV-8** (Low): CLI-only fallback for users with existing credentials
-- **DEV-9** (Medium): Manual `--api-key` and `--workspace` flags
+- **DEV-11** (High): Primary onboarding → Story 6.1
+- **DEV-9** (Medium): Manual flags → Story 6.2
+- **DEV-8** (Low): CLI-only fallback → Story 6.3
+
+See [Epic 6: User Onboarding](prd/epic-6.user-onboarding.md) for full details.
 
 ## Future Considerations
 

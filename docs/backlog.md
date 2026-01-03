@@ -3,6 +3,23 @@
 Future enhancements and improvements for plane-launcher. Items are categorized
 by priority.
 
+## In Progress
+
+### Epic 6: User Onboarding
+
+**Epic:** [docs/prd/epic-6.user-onboarding.md](prd/epic-6.user-onboarding.md)
+
+Streamlined onboarding for first-time users. Handles workspace creation, API
+token generation, and config file setup automatically.
+
+| Story | Title                      | Status | Issue  |
+| ----- | -------------------------- | ------ | ------ |
+| 6.1   | Playwright onboarding flow | Draft  | DEV-11 |
+| 6.2   | Manual credential flags    | Draft  | DEV-9  |
+| 6.3   | CLI-only fallback          | Draft  | DEV-8  |
+
+---
+
 ## High Priority
 
 ### Path-to-Project Mapping
