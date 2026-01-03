@@ -12,16 +12,40 @@
  * integration and E2E tests depend on.
  *
  * Usage:
- *   npm run setup:test-env
- *   tsx scripts/setup-test-env.ts
+ *   npm run setup:test-env                    # Headless mode (default)
+ *   npm run setup:test-env -- --headed        # Show browser window
+ *   npm run setup:test-env -- --timestamp     # Add timestamp to workspace slug
+ *   HEADED=true tsx scripts/setup-test-env.ts # Env var alternative
  */
 
 import * as fs from "node:fs";
 import { type Page, chromium } from "@playwright/test";
 
+// Parse CLI arguments
+const args = process.argv.slice(2);
+const isHeaded = args.includes("--headed") || process.env.HEADED === "true";
+const useTimestamp = args.includes("--timestamp");
+
+/**
+ * Generate timestamp string in yyyymmdd-hhmmss format
+ */
+function generateTimestamp(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  const seconds = String(now.getSeconds()).padStart(2, "0");
+  return `${year}${month}${day}-${hours}${minutes}${seconds}`;
+}
+
 // Configuration
 const BASE_URL = process.env.PLANE_URL ?? "http://localhost:9144";
-const WORKSPACE_SLUG = process.env.WORKSPACE_SLUG ?? "plane-launcher-test";
+const BASE_WORKSPACE_SLUG = process.env.WORKSPACE_SLUG ?? "smoke-test";
+const WORKSPACE_SLUG = useTimestamp
+  ? `${BASE_WORKSPACE_SLUG}-${generateTimestamp()}`
+  : BASE_WORKSPACE_SLUG;
 const API_KEY_FILE = ".env.test.local";
 
 const TEST_ADMIN = {
@@ -448,6 +472,61 @@ async function setupAccount(page: Page): Promise<void> {
 }
 
 /**
+ * Create a new workspace directly via /create-workspace URL
+ */
+async function createNewWorkspace(
+  page: Page,
+  workspaceSlug: string,
+): Promise<void> {
+  console.log(`  Creating workspace: ${workspaceSlug}`);
+
+  await page.goto(`${BASE_URL}/create-workspace/`);
+  await page.waitForLoadState("networkidle", { timeout: 30000 });
+
+  // Fill workspace name
+  const nameInput = page.getByPlaceholder(/enter workspace name/i);
+  if (await nameInput.isVisible().catch(() => false)) {
+    await nameInput.fill(`Smoke Test ${workspaceSlug}`);
+    await page.waitForTimeout(500);
+  }
+
+  // Fill workspace slug
+  const slugInput = page.getByRole("textbox", {
+    name: /set your workspace's url/i,
+  });
+  if (await slugInput.isVisible().catch(() => false)) {
+    await slugInput.clear();
+    await slugInput.fill(workspaceSlug);
+    await page.waitForTimeout(500);
+  }
+
+  // Select "Just myself" for workspace size
+  const justMyselfBtn = page.getByRole("button", { name: /just myself/i });
+  if (await justMyselfBtn.isVisible().catch(() => false)) {
+    await justMyselfBtn.click();
+    await page.waitForTimeout(500);
+  }
+
+  // Click create workspace button
+  const createBtn = page.getByRole("button", { name: /create workspace/i });
+  if (await createBtn.isVisible().catch(() => false)) {
+    if (await createBtn.isEnabled().catch(() => false)) {
+      await createBtn.click();
+      // Wait for navigation to the new workspace
+      await page.waitForURL(
+        (url) =>
+          url.pathname.includes(workspaceSlug) &&
+          !url.pathname.includes("create-workspace"),
+        { timeout: 30000 },
+      );
+    }
+  }
+
+  await page.waitForLoadState("networkidle", { timeout: 30000 });
+  console.log(`  Workspace created: ${workspaceSlug}`);
+}
+
+/**
  * Create workspace if needed
  */
 async function setupWorkspace(page: Page): Promise<void> {
@@ -483,12 +562,22 @@ async function setupWorkspace(page: Page): Promise<void> {
 
   console.log(`  After workspace navigation: ${page.url()}`);
 
-  // If redirected back to root (workspace doesn't exist), trigger onboarding
-  if (page.url().includes("next_path") || page.url() === `${BASE_URL}/`) {
-    console.log("  Workspace not found, triggering onboarding...");
-    await page.goto(`${BASE_URL}/onboarding/`);
-    await page.waitForLoadState("networkidle", { timeout: 30000 });
-    await handleOnboarding(page, WORKSPACE_SLUG);
+  // Check for "Workspace not found" error page
+  const workspaceNotFound = page.getByRole("heading", {
+    name: /workspace not found/i,
+  });
+  const isWorkspaceNotFound = await workspaceNotFound
+    .isVisible()
+    .catch(() => false);
+
+  // If redirected back to root OR workspace not found page, create workspace
+  if (
+    page.url().includes("next_path") ||
+    page.url() === `${BASE_URL}/` ||
+    isWorkspaceNotFound
+  ) {
+    console.log("  Workspace not found, creating new workspace...");
+    await createNewWorkspace(page, WORKSPACE_SLUG);
   }
 
   // Navigate to workspace again to verify it exists
@@ -679,9 +768,10 @@ PLANE_API_HOST_URL=${BASE_URL}
 async function main(): Promise<void> {
   console.log("=== Plane Test Environment Setup ===\n");
   console.log(`Base URL: ${BASE_URL}`);
-  console.log(`Workspace: ${WORKSPACE_SLUG}\n`);
+  console.log(`Workspace: ${WORKSPACE_SLUG}`);
+  console.log(`Mode: ${isHeaded ? "HEADED (browser visible)" : "HEADLESS"}\n`);
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: !isHeaded });
   const context = await browser.newContext();
   const page = await context.newPage();
 
