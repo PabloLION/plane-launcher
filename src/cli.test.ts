@@ -15,10 +15,11 @@ describe("parseCliArgs", () => {
       "/tmp/custom.toml",
     ];
     const result = parseCliArgs(args);
-    expect(result.backendPort).toBe(7777);
-    expect(result.skipStart).toBe(true);
-    expect(result.skipHealthCheck).toBe(true);
-    expect(result.configPath).toBe("/tmp/custom.toml");
+    expect(result.command).toBe("run");
+    expect(result.config.backendPort).toBe(7777);
+    expect(result.config.skipStart).toBe(true);
+    expect(result.config.skipHealthCheck).toBe(true);
+    expect(result.config.configPath).toBe("/tmp/custom.toml");
   });
 
   it("parses optional slug and api key", () => {
@@ -31,8 +32,8 @@ describe("parseCliArgs", () => {
       "secret",
     ]);
 
-    expect(result.workspaceSlug).toBe("demo");
-    expect(result.apiKey).toBe("secret");
+    expect(result.config.workspaceSlug).toBe("demo");
+    expect(result.config.apiKey).toBe("secret");
   });
 
   it("parses all remaining CLI options", () => {
@@ -59,34 +60,47 @@ describe("parseCliArgs", () => {
       "staging",
     ]);
 
-    expect(result.containerName).toBe("my-plane");
-    expect(result.frontendUrl).toBe("http://front.local");
-    expect(result.backendUrl).toBe("http://back.local");
-    expect(result.frontendPort).toBe(8080);
-    expect(result.mcpPort).toBe(9000);
-    expect(result.imageTag).toBe("v1.0");
-    expect(result.healthTimeoutSeconds).toBe(60);
-    expect(result.logDir).toBe("/var/log/plane");
-    expect(result.profile).toBe("staging");
+    expect(result.config.containerName).toBe("my-plane");
+    expect(result.config.frontendUrl).toBe("http://front.local");
+    expect(result.config.backendUrl).toBe("http://back.local");
+    expect(result.config.frontendPort).toBe(8080);
+    expect(result.config.mcpPort).toBe(9000);
+    expect(result.config.imageTag).toBe("v1.0");
+    expect(result.config.healthTimeoutSeconds).toBe(60);
+    expect(result.config.logDir).toBe("/var/log/plane");
+    expect(result.config.profile).toBe("staging");
   });
 
-  it("returns empty object when no options provided", () => {
+  it("returns empty config when no options provided", () => {
     const result = parseCliArgs(["node", "mcp-plane-local"]);
 
-    expect(result.configPath).toBeUndefined();
-    expect(result.containerName).toBeUndefined();
-    expect(result.frontendUrl).toBeUndefined();
-    expect(result.backendUrl).toBeUndefined();
-    expect(result.frontendPort).toBeUndefined();
-    expect(result.backendPort).toBeUndefined();
-    expect(result.mcpPort).toBeUndefined();
-    expect(result.imageTag).toBeUndefined();
-    expect(result.healthTimeoutSeconds).toBeUndefined();
-    expect(result.skipStart).toBeUndefined();
-    expect(result.skipHealthCheck).toBeUndefined();
-    expect(result.logDir).toBeUndefined();
-    expect(result.workspaceSlug).toBeUndefined();
-    expect(result.apiKey).toBeUndefined();
-    expect(result.profile).toBeUndefined();
+    expect(result.command).toBe("run");
+    expect(result.config.configPath).toBeUndefined();
+    expect(result.config.containerName).toBeUndefined();
+    expect(result.config.frontendUrl).toBeUndefined();
+    expect(result.config.backendUrl).toBeUndefined();
+    expect(result.config.frontendPort).toBeUndefined();
+    expect(result.config.backendPort).toBeUndefined();
+    expect(result.config.mcpPort).toBeUndefined();
+    expect(result.config.imageTag).toBeUndefined();
+    expect(result.config.healthTimeoutSeconds).toBeUndefined();
+    expect(result.config.skipStart).toBeUndefined();
+    expect(result.config.skipHealthCheck).toBeUndefined();
+    expect(result.config.logDir).toBeUndefined();
+    expect(result.config.workspaceSlug).toBeUndefined();
+    expect(result.config.apiKey).toBeUndefined();
+    expect(result.config.profile).toBeUndefined();
+  });
+
+  it("parses init command", () => {
+    const result = parseCliArgs(["node", "mcp-plane-local", "init"]);
+
+    expect(result.command).toBe("init");
+  });
+
+  it("defaults to run command", () => {
+    const result = parseCliArgs(["node", "mcp-plane-local"]);
+
+    expect(result.command).toBe("run");
   });
 });

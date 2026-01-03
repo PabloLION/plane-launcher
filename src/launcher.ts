@@ -8,27 +8,58 @@ import { ensurePlaneContainers } from "./docker.js";
 import { writeStructuredError } from "./errors.js";
 import { error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
+import {
+  detectPrerequisites,
+  printPrerequisiteStatus,
+} from "./prerequisites.js";
 import type { ResolvedLauncherConfig } from "./types.js";
+
+async function runInit(config: ResolvedLauncherConfig): Promise<void> {
+  info("Checking prerequisites...");
+  const result = await detectPrerequisites(config);
+  printPrerequisiteStatus(result);
+
+  if (result.allReady) {
+    info("\nNo further setup needed.");
+    return;
+  }
+
+  if (result.needsBrowserOnboarding) {
+    info("\nBrowser onboarding required (Story 6.2 - not yet implemented).");
+  }
+
+  if (result.needsConfigGeneration) {
+    info("\nConfig generation required (Story 6.3 - not yet implemented).");
+  }
+}
+
+async function runMcpServer(config: ResolvedLauncherConfig): Promise<void> {
+  const launchResult = await ensurePlaneContainers(config);
+  if (launchResult.startedPlane) {
+    info("Started Plane containers.");
+  } else if (launchResult.reusedPlane) {
+    info("Reusing running Plane containers.");
+  } else {
+    info("Plane containers not running; awaiting readiness checks.");
+  }
+
+  await launchMcpServer({
+    env: config.mcpEnv,
+  });
+}
 
 export async function main(argv?: string[]): Promise<void> {
   let config: ResolvedLauncherConfig | undefined;
   try {
-    const cliArgs = parseCliArgs(argv);
+    const { command, config: cliArgs } = parseCliArgs(argv);
     config = await resolveConfig(cliArgs);
     info(`Using configuration file: ${config.configPath}`);
 
-    const launchResult = await ensurePlaneContainers(config);
-    if (launchResult.startedPlane) {
-      info("Started Plane containers.");
-    } else if (launchResult.reusedPlane) {
-      info("Reusing running Plane containers.");
+    if (command === "init") {
+      await runInit(config);
     } else {
-      info("Plane containers not running; awaiting readiness checks.");
+      await runMcpServer(config);
     }
-
-    await launchMcpServer({
-      env: config.mcpEnv,
-    });
   } catch (err) {
     const fallbackLogDir = config?.logDir ?? buildDefaultConfig().logDir;
     const message = err instanceof Error ? err.message : "Unknown error";
