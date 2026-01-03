@@ -136,5 +136,46 @@ Dependencies map to `.bmad-core/{type}/{name}`:
 
 ---
 
+## Project-Specific: BMAD Review Process
+
+Before marking any story/epic as complete, run a BMAD-style QA review:
+
+### Review Checklist
+
+1. **Requirements Traceability**: Map each AC to validating tests
+2. **Code Quality**: Architecture patterns, security, best practices
+3. **Test Coverage**: Target 70% for new modules (`npm run test:coverage`)
+4. **Documentation**: Story status, task checkboxes, change log
+5. **NFR Validation**: Security, performance, reliability, maintainability
+
+### QA Gate Output
+
+Create gate file at `docs/qa/gates/{epic}-{slug}.yml`:
+
+- **PASS**: All critical requirements met, no blocking issues
+- **CONCERNS**: Non-critical issues found, team should review
+- **FAIL**: Critical issues that should be addressed
+
+### Testing Commands
+
+```bash
+npm test              # Unit tests
+npm run test:e2e      # E2E tests (requires Docker/Plane)
+npm run test:coverage # Coverage report
+npm run smoke         # Full smoke test with fresh DB
+npm run check         # All quality checks
+```
+
+### Key Files
+
+- `src/launcher.ts` - Main entry point
+- `src/prerequisites.ts` - Prerequisite detection (Story 6.1)
+- `src/onboarding.ts` - Browser onboarding (Story 6.2)
+- `src/config-writer.ts` - Config generation (Story 6.3)
+- `docs/stories/` - Story definitions
+- `docs/qa/gates/` - QA gate files
+
+---
+
 *Full agent definitions in `.bmad-core/agents/`. Regenerate with
 `npx bmad-method install -f -i codex`.*

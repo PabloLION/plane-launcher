@@ -1,0 +1,79 @@
+schema: 1
+story: "Epic 6 (Stories 6.1-6.4)"
+story_title: "User Onboarding Flow"
+gate: CONCERNS
+status_reason: "Core functionality complete but test coverage for new modules is below standards."
+reviewer: "Quinn (Test Architect)"
+updated: "2026-01-03T11:10:00Z"
+
+top_issues:
+  - id: "TEST-001"
+    severity: high
+    finding: "onboarding.ts has only 9.75% test coverage"
+    suggested_action: "Add unit tests for runBrowserOnboarding flow with mocked Playwright"
+    suggested_owner: dev
+  - id: "TEST-002"
+    severity: medium
+    finding: "prerequisites.ts has 39.45% test coverage, printPrerequisiteStatus untested"
+    suggested_action: "Add tests for printPrerequisiteStatus and checkPlaneHealthy"
+    suggested_owner: dev
+  - id: "TEST-003"
+    severity: medium
+    finding: "config-writer.ts writeConfigs() and validateApiKey() at 63.63% coverage"
+    suggested_action: "Add tests for writeConfigs integration and API validation paths"
+    suggested_owner: dev
+  - id: "DOC-001"
+    severity: low
+    finding: "Story files 6.3 and 6.4 show 'Draft' status but implementation is complete"
+    suggested_action: "Update story status to 'Done' and check task completion boxes"
+    suggested_owner: dev
+  - id: "MNT-001"
+    severity: low
+    finding: "--headed flag test only verifies flag acceptance, not actual headed behavior"
+    suggested_action: "Add integration test that verifies headless vs headed behavior"
+    suggested_owner: dev
+  - id: "ARCH-001"
+    severity: low
+    finding: "Browser onboarding selectors are hardcoded and may break with Plane UI updates"
+    suggested_action: "Consider adding selector constants or data-testid selectors"
+    suggested_owner: dev
+
+waiver: { active: false }
+
+quality_score: 60
+expires: "2026-01-17T11:10:00Z"
+
+evidence:
+  tests_reviewed: 77
+  risks_identified: 6
+  trace:
+    ac_covered: [1, 2, 3, 4, 5]
+    ac_gaps: []
+
+nfr_validation:
+  security:
+    status: PASS
+    notes: "No hardcoded secrets, API keys handled appropriately, no injection vulnerabilities"
+  performance:
+    status: PASS
+    notes: "Async operations use proper timeouts, no blocking operations"
+  reliability:
+    status: CONCERNS
+    notes: "Browser automation may fail on Plane UI changes, retry logic deferred"
+  maintainability:
+    status: CONCERNS
+    notes: "Low test coverage on new modules makes future changes risky"
+
+recommendations:
+  immediate:
+    - action: "Add unit tests for onboarding.ts to reach 70% coverage"
+      refs: ["src/onboarding.ts", "src/onboarding.test.ts"]
+    - action: "Add unit tests for prerequisites.ts to reach 70% coverage"
+      refs: ["src/prerequisites.ts", "src/prerequisites.test.ts"]
+  future:
+    - action: "Extract browser selectors to constants file"
+      refs: ["src/onboarding.ts"]
+    - action: "Add retry logic for flaky browser elements"
+      refs: ["src/onboarding.ts"]
+    - action: "Consider Page Object pattern for browser automation"
+      refs: ["src/onboarding.ts"]
