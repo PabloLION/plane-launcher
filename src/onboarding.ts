@@ -186,7 +186,7 @@ export async function runOnboarding(
   return runBrowserOnboarding(
     {
       frontendUrl: config.frontendUrl,
-      headless: false,
+      headless: config.headless ?? false,
     },
     cwd,
   );

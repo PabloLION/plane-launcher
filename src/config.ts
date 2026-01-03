@@ -60,6 +60,7 @@ const ENV_KEY_MAP: Record<string, keyof LauncherConfig> = {
   MCP_PLANE_FRONTEND_URL: "frontendUrl",
   MCP_PLANE_BACKEND_URL: "backendUrl",
   MCP_PLANE_PROFILE: "profile",
+  MCP_PLANE_HEADLESS: "headless",
 };
 
 /** Keys that can appear in a profile section */
@@ -210,7 +211,11 @@ function readEnvConfig(): PartialConfig {
       continue;
     }
 
-    if (configKey === "skipStart" || configKey === "skipHealthCheck") {
+    if (
+      configKey === "skipStart" ||
+      configKey === "skipHealthCheck" ||
+      configKey === "headless"
+    ) {
       (result as Record<string, unknown>)[configKey] = value === "true";
       continue;
     }
@@ -301,6 +306,7 @@ function coerceAndValidate(config: PartialConfig): LauncherConfig {
     workspaceSlug: config.workspaceSlug,
     apiKey: config.apiKey,
     profile: config.profile,
+    headless: config.headless,
     mcpEnv: {},
   };
 }
