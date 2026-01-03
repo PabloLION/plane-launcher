@@ -16,11 +16,28 @@ token generation, and config file setup automatically.
 | ----- | -------------------------- | ------ | ------ |
 | 6.1   | Playwright onboarding flow | Draft  | DEV-11 |
 | 6.2   | Manual credential flags    | Draft  | DEV-9  |
-| 6.3   | CLI-only fallback          | Draft  | DEV-8  |
 
 ---
 
 ## High Priority
+
+### Workspace Migration on Folder Move
+
+**Context:** Workspace slug is generated from folder name + 4-char path hash
+(e.g., `myapp-f8a2`). If user moves the project folder, the hash changes and the
+workspace mapping breaks.
+
+**Enhancement:** Detect folder path changes and offer migration:
+
+1. Store original folder path in config alongside workspace slug.
+2. On startup, compare current path hash with stored path.
+3. If mismatch detected, prompt user:
+   - Option A: Update workspace slug to new hash (creates new workspace)
+   - Option B: Keep existing workspace (update stored path)
+   - Option C: Migrate issues from old workspace to new (if both exist)
+4. Add `plane-launcher migrate` command for manual migration.
+
+**Status:** Ready for design
 
 ### Path-to-Project Mapping
 
@@ -88,6 +105,19 @@ transport support, update the launcher to:
 ---
 
 ## Low Priority
+
+### CLI-Only Onboarding Fallback (DEV-8)
+
+**Context:** Story 6.3 was planned for headless environments where browser
+automation isn't possible.
+
+**Enhancement:** Interactive CLI prompts to guide users through manual setup
+when no browser is available.
+
+**Status:** Blocked - requires API for workspace/token creation which Plane
+doesn't provide. Browser automation is mandatory for initial setup.
+
+---
 
 ### Multi-Workspace Routing
 

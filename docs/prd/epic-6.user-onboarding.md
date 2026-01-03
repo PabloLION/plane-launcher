@@ -38,11 +38,13 @@ These operations require browser automation (Playwright). See
 
 ## Stories
 
-| Story | Title                          | Priority |
-| ----- | ------------------------------ | -------- |
-| 6.1   | Playwright onboarding flow     | High     |
-| 6.2   | Manual credential CLI flags    | Medium   |
-| 6.3   | CLI-only fallback              | Low      |
+| Story | Title                       | Priority |
+| ----- | --------------------------- | -------- |
+| 6.1   | Playwright onboarding flow  | High     |
+| 6.2   | Manual credential CLI flags | Medium   |
+
+**Blocked:** Story 6.3 (CLI-only fallback) moved to backlog - requires API for
+workspace creation which doesn't exist.
 
 ## Related PRD Sections
 
@@ -51,6 +53,6 @@ These operations require browser automation (Playwright). See
 
 ## Related Issues
 
-- DEV-11: Primary onboarding implementation
-- DEV-9: Manual `--api-key` and `--workspace` flags
-- DEV-8: CLI-only fallback for existing credentials
+- DEV-11: Primary onboarding implementation → Story 6.1
+- DEV-9: Manual `--api-key` and `--workspace` flags → Story 6.2
+- DEV-8: CLI-only fallback → Blocked (backlog)
