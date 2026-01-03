@@ -8,6 +8,7 @@ import { ensurePlaneContainers } from "./docker.js";
 import { writeStructuredError } from "./errors.js";
 import { error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
+import { runOnboarding } from "./onboarding.js";
 import {
   detectPrerequisites,
   printPrerequisiteStatus,
@@ -20,15 +21,40 @@ async function runInit(config: ResolvedLauncherConfig): Promise<void> {
   printPrerequisiteStatus(result);
 
   if (result.allReady) {
-    info("\nNo further setup needed.");
+    info("\nAll prerequisites satisfied. No setup needed.");
     return;
   }
 
-  if (result.needsBrowserOnboarding) {
-    info("\nBrowser onboarding required (Story 6.2 - not yet implemented).");
+  if (!result.status.dockerRunning) {
+    error("Docker is not running. Please start Docker and try again.");
+    process.exitCode = 1;
+    return;
   }
 
-  if (result.needsConfigGeneration) {
+  if (!result.status.planeHealthy) {
+    info("\nPlane is not running. Starting Plane first...");
+    await ensurePlaneContainers(config);
+  }
+
+  if (result.needsBrowserOnboarding) {
+    info("\nStarting browser onboarding...");
+    try {
+      const credentials = await runOnboarding(config);
+      info("\nOnboarding complete!");
+      info(`  Workspace: ${credentials.workspaceSlug}`);
+      info(`  User: ${credentials.userEmail}`);
+      info(`  API Token: ${credentials.apiToken.slice(0, 8)}...`);
+
+      // TODO: Story 6.3 - write config files with credentials
+      if (result.needsConfigGeneration) {
+        info("\nConfig generation required (Story 6.3 - not yet implemented).");
+      }
+    } catch (err) {
+      error(`Browser onboarding failed: ${err}`);
+      process.exitCode = 1;
+      return;
+    }
+  } else if (result.needsConfigGeneration) {
     info("\nConfig generation required (Story 6.3 - not yet implemented).");
   }
 }
