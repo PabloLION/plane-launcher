@@ -4,9 +4,9 @@
 
 - Reviewed `docs/prd.md` against the new architecture document
   (`docs/architecture.md`).
-- All must-have requirements align: port plan (9143–9145), config keys,
-  TOML+CLI precedence, structured error schema, Docker lifecycle expectations,
-  and MIT licensing.
+- All must-have requirements align: port plan (9143–9145), config keys, TOML+CLI
+  precedence, structured error schema, Docker lifecycle expectations, and MIT
+  licensing.
 - Architecture reiterates MVP scope and explicitly excludes multi-instance
   management, GUI work, and advanced logging, matching the PRD.
 - Implementation plan items map cleanly to architecture modules; no

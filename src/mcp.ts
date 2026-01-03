@@ -9,7 +9,9 @@ export interface McpLaunchOptions {
   env?: Record<string, string>;
 }
 
-export async function launchMcpServer(options: McpLaunchOptions): Promise<void> {
+export async function launchMcpServer(
+  options: McpLaunchOptions,
+): Promise<void> {
   const command = options.command ?? "npx";
   const args = options.args ?? ["-y", "@makeplane/plane-mcp-server"];
   const child = spawn(command, args, {
@@ -20,13 +22,32 @@ export async function launchMcpServer(options: McpLaunchOptions): Promise<void> 
     },
   });
 
-  child.once("exit", (code, signal) => {
-    if (code === 0) {
-      info("MCP server exited cleanly.");
-    } else {
-      error(`MCP server exited with code ${code ?? "null"} signal ${signal ?? "none"}.`);
+  const forward = (signal: NodeJS.Signals) => {
+    if (!child.killed) {
+      child.kill(signal);
     }
-  });
+  };
 
-  await once(child, "exit");
+  process.on("SIGINT", forward);
+  process.on("SIGTERM", forward);
+
+  try {
+    await Promise.race([
+      once(child, "error").then(([err]) => {
+        throw err;
+      }),
+      once(child, "exit").then(([code, signal]) => {
+        if (code === 0) {
+          info("MCP server exited cleanly.");
+          return;
+        }
+        throw new Error(
+          `MCP server exited with code ${code ?? "null"} signal ${signal ?? "none"}`,
+        );
+      }),
+    ]);
+  } finally {
+    process.off("SIGINT", forward);
+    process.off("SIGTERM", forward);
+  }
 }

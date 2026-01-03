@@ -1,0 +1,12 @@
+schema: 1
+story: "4.2"
+story_title: "Profile Docs and Compatibility Notes"
+gate: PASS
+status_reason: >-
+  All acceptance criteria met. Profile examples, precedence, and
+  migration guide documented.
+reviewer: "Quinn (Test Architect)"
+updated: "2025-12-28T05:40:00Z"
+top_issues: []
+waiver: { active: false }
+quality_score: 100

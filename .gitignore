@@ -1,3 +1,4 @@
+.dev
 # BMAD (local only)
 
 # Node / TypeScript artifacts
@@ -8,3 +9,8 @@ coverage/
 
 # Local environment
 .DS_Store
+test-results/
+.playwright-mcp/
+.env.test.local
+.env.local
+.mcp.json

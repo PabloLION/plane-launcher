@@ -1,54 +1,65 @@
 #!/usr/bin/env node
 
-import { mkdir, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 
-import { buildDefaultConfig } from "./config.js";
+import { parseCliArgs } from "./cli.js";
+import { buildDefaultConfig, resolveConfig } from "./config.js";
 import { ensurePlaneContainers } from "./docker.js";
+import { writeStructuredError } from "./errors.js";
 import { error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
-import type { JsonErrorPayload } from "./types.js";
+import type { ResolvedLauncherConfig } from "./types.js";
 
-async function writeErrorFile(logDir: string, payload: JsonErrorPayload) {
-  await mkdir(logDir, { recursive: true });
-  const fileName = `error-${Date.now()}.json`;
-  const filePath = `${logDir}/${fileName}`;
-  await writeFile(filePath, JSON.stringify(payload, null, 2), "utf8");
-  return filePath;
-}
-
-async function main() {
-  const config = buildDefaultConfig();
-  info(`Using configuration file: ${config.configPath}`);
-
-  const launchResult = await ensurePlaneContainers();
-  if (launchResult.startedPlane) {
-    info("Started Plane containers.");
-  } else if (launchResult.reusedPlane) {
-    info("Reusing running Plane containers.");
-  } else {
-    info("Plane containers not running; awaiting readiness checks.");
-  }
-
-  await launchMcpServer({
-    env: config.mcpEnv,
-  });
-}
-
-main().catch(async (err) => {
-  const config = buildDefaultConfig();
-  const payload: JsonErrorPayload = {
-    timestamp: new Date().toISOString(),
-    message: err instanceof Error ? err.message : "Unknown error",
-    details: err instanceof Error ? { stack: err.stack } : err,
-  };
-
+export async function main(argv?: string[]): Promise<void> {
+  let config: ResolvedLauncherConfig | undefined;
   try {
-    const path = await writeErrorFile(config.logDir, payload);
-    error(`Fatal error encountered. Details written to ${basename(path)}.`);
-    process.exitCode = 1;
-  } catch (writeErr) {
-    error(`Fatal error and failed to write error file: ${writeErr}`);
-    process.exitCode = 1;
+    const cliArgs = parseCliArgs(argv);
+    config = await resolveConfig(cliArgs);
+    info(`Using configuration file: ${config.configPath}`);
+
+    const launchResult = await ensurePlaneContainers(config);
+    if (launchResult.startedPlane) {
+      info("Started Plane containers.");
+    } else if (launchResult.reusedPlane) {
+      info("Reusing running Plane containers.");
+    } else {
+      info("Plane containers not running; awaiting readiness checks.");
+    }
+
+    await launchMcpServer({
+      env: config.mcpEnv,
+    });
+  } catch (err) {
+    const fallbackLogDir = config?.logDir ?? buildDefaultConfig().logDir;
+    const message = err instanceof Error ? err.message : "Unknown error";
+    const details = err instanceof Error ? { stack: err.stack } : err;
+
+    try {
+      const path = await writeStructuredError(fallbackLogDir, message, {
+        component: "launcher",
+        details,
+      });
+      error(`Fatal error. Details written to ${basename(path)}.`);
+    } catch (writeErr) {
+      error(`Fatal error and failed to write error file: ${writeErr}`);
+    } finally {
+      process.exitCode = 1;
+    }
   }
-});
+}
+
+/**
+ * Entry point check - runs main() only when this file is executed directly
+ * (not when imported as a module).
+ *
+ * This pattern allows tests to import main() without auto-execution.
+ * Coverage is excluded because:
+ * 1. This is the CLI entry point, tested by E2E/smoke tests
+ * 2. Unit tests import this module, so isMainModule is always false in tests
+ * 3. Testing this would require subprocess execution, which is E2E scope
+ */
+/* v8 ignore next 4 */
+const isMainModule = import.meta.url === `file://${process.argv[1]}`;
+if (isMainModule) {
+  main();
+}

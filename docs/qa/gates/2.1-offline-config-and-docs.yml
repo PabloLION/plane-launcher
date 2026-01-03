@@ -1,0 +1,12 @@
+schema: 1
+story: "2.1"
+story_title: "Offline Config and Docs Alignment"
+gate: PASS
+status_reason: >-
+  All acceptance criteria met. Config validation before network,
+  offline docs complete.
+reviewer: "Quinn (Test Architect)"
+updated: "2025-12-28T05:40:00Z"
+top_issues: []
+waiver: { active: false }
+quality_score: 100
