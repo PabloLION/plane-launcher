@@ -219,8 +219,11 @@ describe("runBrowserOnboarding", () => {
     expect(mockGoto).toHaveBeenCalledWith(
       "http://localhost:9144/create-workspace",
     );
+    // API tokens URL includes workspace slug (project-XXXX format)
     expect(mockGoto).toHaveBeenCalledWith(
-      "http://localhost:9144/profile/api-tokens",
+      expect.stringMatching(
+        /http:\/\/localhost:9144\/project-[a-f0-9]{4}\/settings\/account\/api-tokens\//,
+      ),
     );
   });
 

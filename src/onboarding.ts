@@ -94,11 +94,14 @@ async function createUserAccount(
 async function generateApiToken(
   page: Page,
   frontendUrl: string,
+  workspaceSlug: string,
 ): Promise<string> {
   info("Generating API token...");
 
-  // Navigate to profile/api-tokens page
-  await page.goto(`${frontendUrl}/profile/api-tokens`);
+  // Navigate to workspace API tokens settings page
+  await page.goto(
+    `${frontendUrl}/${workspaceSlug}/settings/account/api-tokens/`,
+  );
   await waitForNavigation(page);
 
   // Click "Create API Token" button
@@ -160,7 +163,7 @@ export async function runBrowserOnboarding(
     await createWorkspace(page, workspaceSlug, frontendUrl);
 
     // Step 3: Generate API token
-    const apiToken = await generateApiToken(page, frontendUrl);
+    const apiToken = await generateApiToken(page, frontendUrl, workspaceSlug);
 
     info("Browser onboarding completed successfully!");
 
