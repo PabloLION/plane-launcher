@@ -1,9 +1,145 @@
 /**
  * Shared test utilities for integration and E2E tests.
+ *
+ * Includes reliability utilities:
+ * - retry() - Retry async operations with exponential backoff
+ * - waitForPlaneHealth() - Poll Plane until healthy
+ * - withTimeout() - Add timeout to any promise
  */
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+
+/**
+ * Options for retry utility
+ */
+export interface RetryOptions {
+  /** Maximum number of attempts (default: 3) */
+  maxAttempts?: number;
+  /** Initial delay in ms (default: 1000) */
+  initialDelayMs?: number;
+  /** Multiplier for exponential backoff (default: 2) */
+  backoffMultiplier?: number;
+  /** Maximum delay in ms (default: 30000) */
+  maxDelayMs?: number;
+  /** Optional callback on each retry */
+  onRetry?: (attempt: number, error: Error) => void;
+}
+
+/**
+ * Retry an async operation with exponential backoff.
+ *
+ * @example
+ * const result = await retry(
+ *   () => fetchWithTimeout(url),
+ *   { maxAttempts: 5, initialDelayMs: 2000 }
+ * );
+ */
+export async function retry<T>(
+  fn: () => Promise<T>,
+  options: RetryOptions = {},
+): Promise<T> {
+  const {
+    maxAttempts = 3,
+    initialDelayMs = 1000,
+    backoffMultiplier = 2,
+    maxDelayMs = 30000,
+    onRetry,
+  } = options;
+
+  let lastError: Error | undefined;
+  let delayMs = initialDelayMs;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+
+      if (attempt === maxAttempts) {
+        break;
+      }
+
+      onRetry?.(attempt, lastError);
+      await sleep(delayMs);
+      delayMs = Math.min(delayMs * backoffMultiplier, maxDelayMs);
+    }
+  }
+
+  throw lastError ?? new Error("Retry failed with unknown error");
+}
+
+/**
+ * Sleep for specified milliseconds.
+ */
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Add timeout to any promise.
+ *
+ * @example
+ * const result = await withTimeout(fetchData(), 5000, "Fetch timed out");
+ */
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  message = "Operation timed out",
+): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
+
+/**
+ * Check if Plane is healthy by hitting the health endpoint.
+ */
+export async function checkPlaneHealth(
+  baseUrl = "http://localhost:9144",
+): Promise<boolean> {
+  try {
+    const response = await fetch(`${baseUrl}/`, { method: "GET" });
+    // Plane returns HTML page when healthy
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Wait for Plane to become healthy.
+ *
+ * @param baseUrl - Plane frontend URL
+ * @param timeoutMs - Maximum time to wait (default: 120000 = 2 minutes)
+ * @param intervalMs - Check interval (default: 5000 = 5 seconds)
+ */
+export async function waitForPlaneHealth(
+  baseUrl = "http://localhost:9144",
+  timeoutMs = 120000,
+  intervalMs = 5000,
+): Promise<void> {
+  const startTime = Date.now();
+
+  while (Date.now() - startTime < timeoutMs) {
+    if (await checkPlaneHealth(baseUrl)) {
+      return;
+    }
+    await sleep(intervalMs);
+  }
+
+  throw new Error(`Plane not healthy after ${timeoutMs}ms`);
+}
 
 /**
  * Test credentials for the Plane instance.
