@@ -28,6 +28,14 @@ describe("config resolution", () => {
     expect(result.mcpEnv.PLANE_API_HOST_URL).toBe(result.backendUrl);
   });
 
+  it("uses default config path when configPath not provided", async () => {
+    const result = await resolveConfig({});
+
+    // Should use default config path (~/.mcp-plane-local/config.toml)
+    expect(result.configPath).toContain(".mcp-plane-local");
+    expect(result.configPath).toContain("config.toml");
+  });
+
   it("honors precedence: defaults < file < env < cli", async () => {
     const tmp = makeTempDir();
     const tomlPath = join(tmp, "config.toml");

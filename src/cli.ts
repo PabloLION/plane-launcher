@@ -6,13 +6,23 @@ import type { LauncherConfig } from "./types.js";
 
 type CliPartialConfig = Partial<LauncherConfig> & { configPath?: string };
 
-export function parseCliArgs(argv = process.argv): CliPartialConfig {
+export interface ParsedArgs {
+  command: "run" | "setup";
+  config: CliPartialConfig;
+}
+
+export function parseCliArgs(argv = process.argv): ParsedArgs {
+  // Check for setup command before Commander parses (to avoid subcommand issues)
+  const isSetup = argv.includes("setup");
+  const filteredArgv = argv.filter((arg) => arg !== "setup");
+
   const program = new Command();
 
   program
     .name("mcp-plane-local")
     .description(pkg.description)
     .version(pkg.version)
+    .exitOverride() // Throw instead of calling process.exit
     .option("-c, --config <path>", "Path to config TOML file")
     .option("--container-name <name>", "Docker container name")
     .option("--frontend-url <url>", "Plane frontend URL")
@@ -31,9 +41,11 @@ export function parseCliArgs(argv = process.argv): CliPartialConfig {
     .option("--log-dir <path>", "Directory for structured error logs")
     .option("--workspace-slug <slug>", "Plane workspace slug")
     .option("--api-key <key>", "Plane API key")
-    .option("-p, --profile <name>", "Select a named profile from config");
+    .option("-p, --profile <name>", "Select a named profile from config")
+    .option("--headed", "Show browser window during onboarding")
+    .argument("[command]", "Command to run (setup or default: run)");
 
-  program.parse(argv);
+  program.parse(filteredArgv);
   const opts = program.opts();
 
   const result: CliPartialConfig = {};
@@ -54,6 +66,7 @@ export function parseCliArgs(argv = process.argv): CliPartialConfig {
   if (opts.workspaceSlug) result.workspaceSlug = opts.workspaceSlug;
   if (opts.apiKey) result.apiKey = opts.apiKey;
   if (opts.profile) result.profile = opts.profile;
+  if (opts.headed !== undefined) result.headed = Boolean(opts.headed);
 
-  return result;
+  return { command: isSetup ? "setup" : "run", config: result };
 }

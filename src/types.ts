@@ -29,6 +29,8 @@ export interface LauncherConfig {
   mcpEnv: Record<string, string>;
   /** Selected profile name (if any) */
   profile?: string;
+  /** Show browser window during onboarding (default: headless) */
+  headed?: boolean;
 }
 
 export interface ResolvedLauncherConfig extends LauncherConfig {
