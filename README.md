@@ -49,6 +49,61 @@ npx mcp-plane-local --skip-health-check
 npx mcp-plane-local --mcp-port 9200 --backend-port 9201 --frontend-port 9202
 ```
 
+## Talking to Your Agent
+
+Once configured, your AI agent (Claude, Cursor, etc.) automatically has access to
+Plane tools. Here's how to use them effectively:
+
+### Example Prompts
+
+**Creating issues:**
+
+- "Create an issue in Plane for fixing the login bug"
+- "Add a task to track the API refactoring work"
+- "Log this as a high-priority bug in the DEV project"
+
+**Querying issues:**
+
+- "What issues are assigned to me?"
+- "Show me all high-priority bugs"
+- "List open issues in the DEV project"
+
+**Updating issues:**
+
+- "Mark DEV-42 as complete"
+- "Change the priority of DEV-15 to urgent"
+- "Add a comment to DEV-7 explaining the root cause"
+
+**Project management:**
+
+- "What projects do I have access to?"
+- "Show me the current sprint issues"
+- "Create a new module called 'Authentication'"
+
+### Tips for Better Results
+
+1. **Be specific about the project** - "in the DEV project" helps the agent find
+   the right context
+2. **Use issue IDs** - "DEV-42" is unambiguous; "the login issue" may need
+   clarification
+3. **State the action clearly** - "create", "update", "list", "mark as done"
+4. **Mention priority/labels** - "high-priority bug" gives the agent more context
+
+### Available Capabilities
+
+The Plane MCP provides tools for:
+
+- Projects: list, create
+- Issues: list, create, update, get by ID
+- States: list, create, update (workflow states like "Todo", "In Progress")
+- Labels: list, create, update
+- Modules: list, create, update, manage issues
+- Cycles: list, create, update, manage issues
+- Comments: list, add to issues
+- Worklogs: create, update, track time
+
+Your agent will automatically choose the right tool based on your request.
+
 ## Requirements
 
 - **Node.js 22+** (or use Docker image below)
