@@ -406,6 +406,20 @@ async function setupAccount(page: Page): Promise<void> {
     await page.waitForTimeout(2000);
   }
 
+  // Check if we got redirected after clicking continue (already authenticated)
+  const currentUrl = page.url();
+  const isOnAuthPage =
+    currentUrl.includes("sign-in") ||
+    currentUrl.includes("sign-up") ||
+    currentUrl === `${BASE_URL}/` ||
+    currentUrl.includes("next_path");
+
+  if (!isOnAuthPage) {
+    console.log("  Redirected after email - already authenticated");
+    console.log(`  Current URL: ${currentUrl}`);
+    return;
+  }
+
   // Handle password
   // New accounts use "New password..." placeholder
   const newPasswordField = page.getByPlaceholder(/new password/i).first();
@@ -413,13 +427,23 @@ async function setupAccount(page: Page): Promise<void> {
   const existingPasswordField = page
     .getByPlaceholder(/enter password/i)
     .first();
+  // Fallback: generic password placeholder (for future Plane versions)
+  const genericPasswordField = page.getByPlaceholder(/password/i).first();
 
   const isNewAccount = await newPasswordField.isVisible().catch(() => false);
   const isExistingAccount = await existingPasswordField
     .isVisible()
     .catch(() => false);
+  const isGenericPassword =
+    !isNewAccount &&
+    !isExistingAccount &&
+    (await genericPasswordField.isVisible().catch(() => false));
+
   console.log(`  New account password field: ${isNewAccount}`);
   console.log(`  Existing account password field: ${isExistingAccount}`);
+  if (isGenericPassword) {
+    console.log("  Generic password field detected (fallback)");
+  }
 
   if (isNewAccount) {
     // New account flow
@@ -452,8 +476,23 @@ async function setupAccount(page: Page): Promise<void> {
       await submitBtn.click();
       await page.waitForLoadState("networkidle", { timeout: 30000 });
     }
+  } else if (isGenericPassword) {
+    // Fallback: generic password field (for future Plane versions)
+    console.log("  Filling in password (generic field)...");
+    await genericPasswordField.fill(TEST_USER.password);
+
+    const submitBtn = page
+      .getByRole("button", { name: /continue|sign in|go to workspace/i })
+      .first();
+    if (await submitBtn.isVisible().catch(() => false)) {
+      console.log("  Clicking sign in...");
+      await submitBtn.click();
+      await page.waitForLoadState("networkidle", { timeout: 30000 });
+    }
   } else {
+    // No password field found - might be on a different page now
     console.log("  Warning: No password field found after email step");
+    console.log(`  Current URL: ${page.url()}`);
   }
 
   try {
