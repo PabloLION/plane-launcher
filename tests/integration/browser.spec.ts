@@ -2,43 +2,54 @@ import { chromium } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 /**
- * Integration tests for browser launch behavior
+ * Integration tests for Playwright browser launch
  *
- * These tests verify that headed/headless modes work correctly by
- * actually launching browsers (not mocked).
+ * These tests verify that browsers can be launched with various configurations.
+ * They test Playwright's browser automation, not our application code directly.
+ *
+ * Note: Under Playwright automation, navigator.webdriver is always true and
+ * navigator.plugins is typically empty in both headed and headless modes.
+ * These tests primarily verify that:
+ * - Headless browsers can launch and run JavaScript
+ * - Headed browsers can launch when display is available
+ * - The slowMo option works as expected
+ * - WebGL is available in headed mode
  *
  * Prerequisites:
- * - Display capabilities for headed tests (skipped in CI if not available)
+ * - Display capabilities for headed tests (skipped in CI or without display)
  */
 
-test.describe("browser headed behavior", () => {
+test.describe("Playwright browser launch configurations", () => {
   // Increase timeout for browser launch tests
   test.setTimeout(30000);
 
-  test("headless browser reports headless mode correctly", async () => {
+  // Helper to check if display is available (works on macOS and Linux)
+  const hasDisplay = (): boolean => {
+    // macOS uses Quartz, not X11, so DISPLAY is not set
+    if (process.platform === "darwin") return true;
+    // Linux/other: check for X11 DISPLAY
+    return Boolean(process.env.DISPLAY);
+  };
+
+  test("headless browser can launch and run JavaScript", async () => {
     const browser = await chromium.launch({ headless: true });
     try {
       const context = await browser.newContext();
       const page = await context.newPage();
 
-      // Check if browser is in headless mode via JavaScript
-      const isHeadless = await page.evaluate(() => {
-        // Multiple detection methods for robustness
-        // 1. Check navigator.webdriver (set in automation)
-        // 2. Check window dimensions (headless has specific defaults)
-        // 3. Check plugins array (empty in headless)
+      // Verify browser can execute JavaScript and access navigator
+      const browserInfo = await page.evaluate(() => {
         return {
           webdriver: navigator.webdriver,
           plugins: navigator.plugins.length,
-          // In headless Chrome, languages array behavior differs
           languages: navigator.languages.length > 0,
         };
       });
 
-      // Verify we're in automation mode
-      expect(isHeadless.webdriver).toBe(true);
-      // Headless Chrome typically has 0 plugins
-      expect(isHeadless.plugins).toBe(0);
+      // Under Playwright automation, webdriver is always true
+      expect(browserInfo.webdriver).toBe(true);
+      // Plugins are typically empty under automation
+      expect(browserInfo.plugins).toBe(0);
     } finally {
       await browser.close();
     }
@@ -47,7 +58,7 @@ test.describe("browser headed behavior", () => {
   test("headed browser launches with slowMo when specified", async () => {
     // Skip this test in CI where display might not be available
     test.skip(
-      process.env.CI === "true" || !process.env.DISPLAY,
+      process.env.CI === "true" || !hasDisplay(),
       "Skipping headed test in CI or without display",
     );
 
@@ -79,10 +90,10 @@ test.describe("browser headed behavior", () => {
     }
   });
 
-  test("headed browser can detect non-headless mode", async () => {
+  test("headed browser can launch and has WebGL support", async () => {
     // Skip this test in CI where display might not be available
     test.skip(
-      process.env.CI === "true" || !process.env.DISPLAY,
+      process.env.CI === "true" || !hasDisplay(),
       "Skipping headed test in CI or without display",
     );
 
@@ -91,27 +102,24 @@ test.describe("browser headed behavior", () => {
       const context = await browser.newContext();
       const page = await context.newPage();
 
-      // In headed mode, some behaviors differ
       const browserInfo = await page.evaluate(() => {
         return {
           webdriver: navigator.webdriver,
-          // Non-headless Chrome typically has plugins
-          hasPlugins: navigator.plugins.length > 0,
-          // Check if WebGL is available (more reliable in headed mode)
+          // WebGL is more reliably available in headed mode
           hasWebGL: !!document.createElement("canvas").getContext("webgl"),
         };
       });
 
-      // Even in headed mode, Playwright sets webdriver flag
+      // Under Playwright automation, webdriver is always true
       expect(browserInfo.webdriver).toBe(true);
-      // WebGL should be available
+      // WebGL should be available in headed mode
       expect(browserInfo.hasWebGL).toBe(true);
     } finally {
       await browser.close();
     }
   });
 
-  test("headless mode does not use slowMo by default", async () => {
+  test("browser without slowMo completes actions quickly", async () => {
     const startTime = Date.now();
 
     const browser = await chromium.launch({
@@ -123,7 +131,7 @@ test.describe("browser headed behavior", () => {
       const context = await browser.newContext();
       const page = await context.newPage();
 
-      // Perform same actions as slowMo test
+      // Perform same actions as slowMo test for comparison
       await page.goto("about:blank");
       await page.evaluate(() => document.title);
       await page.evaluate(() => window.location.href);
@@ -131,7 +139,6 @@ test.describe("browser headed behavior", () => {
       const elapsed = Date.now() - startTime;
 
       // Without slowMo, these actions should be fast
-      // (typically under 500ms total)
       expect(elapsed).toBeLessThan(5000);
     } finally {
       await browser.close();

@@ -404,8 +404,11 @@ test.describe("plane-launcher setup with existing workspace", () => {
   });
 
   test("should skip setup when any .mcp.json exists with manual credentials", async () => {
-    // Create config with only other servers (no plane-local)
-    // Setup should still skip because .mcp.json exists and manual credentials provided
+    // Design decision: If .mcp.json exists (even without plane-local), we don't modify it.
+    // Rationale: .mcp.json is a project file that may be version-controlled.
+    // The manual credentials (--api-key, --workspace-slug) are stored in the global
+    // config at ~/.mcp-plane-local/config.toml instead.
+    // TODO: Consider warning the user that plane-local isn't in their .mcp.json
     const multiServerConfig = {
       mcpServers: {
         "other-server": {
