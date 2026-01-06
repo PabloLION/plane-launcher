@@ -138,9 +138,12 @@ Test visual verification in browser:
 
 ```json
 {
-  "setup:test-env": "tsx scripts/setup-test-env.ts",
-  "test:integration": "npm run setup:test-env && playwright test tests/integration/",
-  "test:e2e": "npm run setup:test-env && playwright test tests/e2e/",
+  "setup:test-env": "tsx scripts/setup-test-env.ts --timestamp",
+  "setup:test-env:headed": "tsx scripts/setup-test-env.ts --timestamp --headed",
+  "setup:test-env:reuse": "tsx scripts/setup-test-env.ts",
+  "setup:test-env:reuse:headed": "tsx scripts/setup-test-env.ts --headed",
+  "test:integration": "playwright test tests/integration/",
+  "test:e2e": "playwright test tests/e2e/",
   "smoke": "FRESH_DB=true tsx tests/smoke-test.ts"
 }
 ```
@@ -280,11 +283,16 @@ The setup script (`scripts/setup-test-env.ts`) creates the test workspace and
 API token:
 
 ```bash
+# Create fresh timestamped workspace (default)
 npm run setup:test-env
+
+# Reuse existing workspace (faster for iteration)
+npm run setup:test-env:reuse
 ```
 
-This generates `.env.test.local` with credentials for the `plane-launcher-test`
-workspace.
+This generates `.env.test.local` with credentials. By default, each run creates
+a new timestamped workspace. Use `:reuse` to skip workspace creation during
+iterative development.
 
 ## Environment Setup for Integration Tests
 

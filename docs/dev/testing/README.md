@@ -84,13 +84,19 @@ integration and E2E tests depend on the shared setup script instead.
 ## npm Scripts
 
 ```bash
-# Run setup only (creates .env.test.local)
+# Run setup (creates fresh timestamped workspace and .env.test.local)
 npm run setup:test-env
 
-# Run integration tests (setup + API tests, no browser in tests)
+# Run setup with browser visible (for debugging)
+npm run setup:test-env:headed
+
+# Reuse existing workspace (faster for iteration)
+npm run setup:test-env:reuse
+
+# Run integration tests (API tests, no browser in tests)
 npm run test:integration
 
-# Run E2E tests (setup + browser tests)
+# Run E2E tests (browser tests)
 npm run test:e2e
 
 # Run full smoke test (fresh DB + setup + integration + e2e)

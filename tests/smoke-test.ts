@@ -12,7 +12,7 @@
  * Environment variables:
  *   FRESH_DB=true   - Wipe database volumes for fresh instance (default: true)
  *   SKIP_E2E=true   - Skip E2E tests, just open browser (quick mode)
- *   HEADED=true     - Run tests with visible browser (default: true)
+ *   HEADED=true     - Run tests with visible browser (default: false)
  *   FRONTEND_PORT   - Port for Plane frontend (default: 9144)
  *   TIMEOUT         - Health check timeout in seconds (default: 120)
  *
@@ -36,7 +36,7 @@ const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
 const TIMEOUT = Number.parseInt(process.env.TIMEOUT ?? "120", 10);
 const SKIP_E2E = process.env.SKIP_E2E === "true";
 const FRESH_DB = process.env.FRESH_DB === "true";
-const HEADED = process.env.HEADED !== "false"; // Default true
+const HEADED = process.env.HEADED === "true"; // Default false (headless)
 const COMPOSE_FILE = path.join(
   os.homedir(),
   ".mcp-plane-local/docker/compose.yaml",

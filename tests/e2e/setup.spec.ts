@@ -305,3 +305,143 @@ test.describe("plane-launcher setup with Plane running", () => {
     expect(output).toMatch(/Plane.*running|Plane.*not running|Plane health/);
   });
 });
+
+test.describe("plane-launcher setup with existing workspace", () => {
+  test.setTimeout(60000); // 1 minute
+
+  let testDir: string;
+
+  test.beforeEach(async () => {
+    testDir = join(tmpdir(), `setup-reuse-${Date.now()}`);
+    await mkdir(testDir, { recursive: true });
+  });
+
+  test.afterEach(async () => {
+    if (existsSync(testDir)) {
+      await rm(testDir, { recursive: true });
+    }
+  });
+
+  test("should detect existing .mcp.json with complete config", async () => {
+    // Create a complete existing config
+    const existingConfig = {
+      mcpServers: {
+        "plane-local": {
+          command: "npx",
+          args: ["mcp-plane-local"],
+          env: {
+            PLANE_API_KEY: "existing-api-key-12345",
+            PLANE_WORKSPACE_SLUG: "existing-workspace",
+            MCP_PLANE_FRONTEND_URL: "http://localhost:9144",
+          },
+        },
+      },
+    };
+    await writeFile(
+      join(testDir, ".mcp.json"),
+      JSON.stringify(existingConfig, null, 2),
+    );
+
+    const { stdout, stderr } = await execAsync(
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "new-key" --workspace-slug "new-ws"`,
+      { timeout: 30000 },
+    );
+    const output = stdout + stderr;
+
+    // Should detect existing config
+    expect(output).toContain("All prerequisites satisfied");
+    expect(output).toContain("No setup needed");
+
+    // Original config should be preserved
+    const savedConfig = JSON.parse(
+      await readFile(join(testDir, ".mcp.json"), "utf8"),
+    );
+    expect(savedConfig.mcpServers["plane-local"].env.PLANE_API_KEY).toBe(
+      "existing-api-key-12345",
+    );
+    expect(savedConfig.mcpServers["plane-local"].env.PLANE_WORKSPACE_SLUG).toBe(
+      "existing-workspace",
+    );
+  });
+
+  test("should skip setup when .mcp.json exists even with incomplete plane-local config", async () => {
+    // Create config with plane-local but missing PLANE_WORKSPACE_SLUG
+    // Setup should still skip because .mcp.json exists and manual credentials provided
+    const incompleteConfig = {
+      mcpServers: {
+        "plane-local": {
+          command: "npx",
+          args: ["mcp-plane-local"],
+          env: {
+            PLANE_API_KEY: "existing-key",
+            // Missing PLANE_WORKSPACE_SLUG - but that's OK, manual credentials provided
+          },
+        },
+      },
+    };
+    await writeFile(
+      join(testDir, ".mcp.json"),
+      JSON.stringify(incompleteConfig, null, 2),
+    );
+
+    const { stdout, stderr } = await execAsync(
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "new-key" --workspace-slug "new-ws"`,
+      { timeout: 30000 },
+    );
+    const output = stdout + stderr;
+
+    // Should detect existing config and skip setup (preserving original)
+    expect(output).toContain("All prerequisites satisfied");
+    expect(output).toContain("No setup needed");
+
+    // Original config should be preserved (not overwritten)
+    const savedConfig = JSON.parse(
+      await readFile(join(testDir, ".mcp.json"), "utf8"),
+    );
+    expect(savedConfig.mcpServers["plane-local"].env.PLANE_API_KEY).toBe(
+      "existing-key",
+    );
+  });
+
+  test("should skip setup when any .mcp.json exists with manual credentials", async () => {
+    // Design decision: If .mcp.json exists (even without plane-local), we don't modify it.
+    // Rationale: .mcp.json is a project file that may be version-controlled.
+    // The manual credentials (--api-key, --workspace-slug) are stored in the global
+    // config at ~/.mcp-plane-local/config.toml instead.
+    // TODO: Consider warning the user that plane-local isn't in their .mcp.json
+    const multiServerConfig = {
+      mcpServers: {
+        "other-server": {
+          command: "npx",
+          args: ["other-mcp"],
+          env: { OTHER_KEY: "other-value" },
+        },
+      },
+    };
+    await writeFile(
+      join(testDir, ".mcp.json"),
+      JSON.stringify(multiServerConfig, null, 2),
+    );
+
+    const { stdout, stderr } = await execAsync(
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "plane-key" --workspace-slug "plane-ws"`,
+      { timeout: 30000 },
+    );
+    const output = stdout + stderr;
+
+    // Should detect existing config and skip setup
+    expect(output).toContain("All prerequisites satisfied");
+    expect(output).toContain("No setup needed");
+
+    // Original config should be preserved (plane-local NOT added)
+    const savedConfig = JSON.parse(
+      await readFile(join(testDir, ".mcp.json"), "utf8"),
+    );
+    expect(savedConfig.mcpServers["other-server"]).toBeDefined();
+    expect(savedConfig.mcpServers["other-server"].env.OTHER_KEY).toBe(
+      "other-value",
+    );
+    // plane-local should NOT have been added since setup was skipped
+    expect(savedConfig.mcpServers["plane-local"]).toBeUndefined();
+  });
+});
