@@ -37,9 +37,13 @@ const TIMEOUT = Number.parseInt(process.env.TIMEOUT ?? "120", 10);
 const SKIP_E2E = process.env.SKIP_E2E === "true";
 const FRESH_DB = process.env.FRESH_DB === "true";
 const HEADED = process.env.HEADED === "true"; // Default false (headless)
+
+// Use separate container name for tests to isolate from production data
+// This ensures FRESH_DB=true only wipes test volumes, not production
+const TEST_CONTAINER_NAME = "plane-test";
 const COMPOSE_FILE = path.join(
   os.homedir(),
-  ".mcp-plane-local/docker/compose.yaml",
+  `.mcp-plane-local/docker/compose-${TEST_CONTAINER_NAME}.yaml`,
 );
 
 // State
@@ -311,10 +315,16 @@ async function main(): Promise<void> {
   console.log(`      Timeout: ${TIMEOUT}s`);
   console.log("");
 
-  // Run launcher in background
+  // Run launcher in background with test-specific container name
   launcherProcess = spawn(
     "node",
-    ["dist/launcher.js", "--health-timeout", String(TIMEOUT)],
+    [
+      "dist/launcher.js",
+      "--container-name",
+      TEST_CONTAINER_NAME,
+      "--health-timeout",
+      String(TIMEOUT),
+    ],
     {
       stdio: "inherit",
       detached: false,

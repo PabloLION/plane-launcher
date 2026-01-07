@@ -139,8 +139,11 @@ containers:
   stop them via `docker compose down` manually if desired.
 
 The launcher writes the rendered compose file to
-`~/.mcp-plane-local/docker/compose.yaml` before invoking Docker. This allows
-users to inspect or customize if needed.
+`~/.mcp-plane-local/docker/compose-{container-name}.yaml` before invoking
+Docker. For example, `compose-plane-singleton.yaml` for the default container
+name. This naming convention enables test isolation: tests can use a different
+container name (e.g., `plane-test`) to get a completely separate compose file
+and data volumes, preventing test runs from affecting production data.
 
 ## 6. MCP Integration
 

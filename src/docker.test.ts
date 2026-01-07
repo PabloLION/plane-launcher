@@ -102,11 +102,12 @@ describe("docker lifecycle", () => {
 
     expect(result.startedPlane).toBe(true);
     expect(composeCalls.length).toBe(1);
+    // Compose file is now named by container: compose-{containerName}.yaml
     const composeFile = join(
       home,
       ".mcp-plane-local",
       "docker",
-      "compose.yaml",
+      `compose-${config.containerName}.yaml`,
     );
     expect(existsSync(composeFile)).toBe(true);
     const content = readFileSync(composeFile, "utf8");
@@ -315,7 +316,6 @@ describe("docker lifecycle", () => {
   it("skips writing compose file when content is unchanged", async () => {
     const home = makeHome();
     const composeDir = join(home, ".mcp-plane-local", "docker");
-    const composePath = join(composeDir, "compose.yaml");
 
     execMock.mockImplementation((_cmd, args, cb) => {
       const list = args as string[];
@@ -330,6 +330,11 @@ describe("docker lifecycle", () => {
     const { ensurePlaneContainers } = await import("./docker.js");
     const { buildDefaultConfig } = await import("./config.js");
     const config = buildDefaultConfig();
+    // Compose file is now named by container: compose-{containerName}.yaml
+    const composePath = join(
+      composeDir,
+      `compose-${config.containerName}.yaml`,
+    );
 
     // First run - creates the compose file
     await ensurePlaneContainers(config);

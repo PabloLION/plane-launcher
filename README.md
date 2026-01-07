@@ -208,7 +208,7 @@ CLI**.
 | --------------------- | -------------------------------- | ----------------- |
 | `-c, --config`        | Path to TOML config file         | (see below)       |
 | `-p, --profile`       | Select a named profile           | -                 |
-| `--container-name`    | Docker container name prefix     | `plane-singleton` |
+| `--container-name`    | Docker container name prefix (also affects volume names for data isolation) | `plane-singleton` |
 | `--frontend-port`     | Host port for Plane UI           | `9144`            |
 | `--backend-port`      | Host port for Plane API          | `9144`            |
 | `--mcp-port`          | Host port for MCP server         | `9143`            |

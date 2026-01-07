@@ -12,7 +12,15 @@ import type {
 } from "./types.js";
 
 const COMPOSE_DIR = join(homedir(), ".mcp-plane-local", "docker");
-const COMPOSE_PATH = join(COMPOSE_DIR, "compose.yaml");
+
+/**
+ * Get the compose file path for a given container name.
+ * Each container name gets its own compose file to ensure test/prod isolation.
+ * e.g., "plane-singleton" -> "compose-plane-singleton.yaml"
+ */
+export function getComposePath(containerName: string): string {
+  return join(COMPOSE_DIR, `compose-${containerName}.yaml`);
+}
 
 function getContainerName(config: ResolvedLauncherConfig) {
   return config.containerName;
@@ -20,6 +28,9 @@ function getContainerName(config: ResolvedLauncherConfig) {
 
 function renderCompose(config: ResolvedLauncherConfig): string {
   const name = getContainerName(config);
+  // Volume prefix derived from container name to ensure test/prod isolation
+  // e.g., "plane-singleton" -> "plane_singleton", "plane-test" -> "plane_test"
+  const volumePrefix = name.replace(/-/g, "_");
   // AIO image bundles Plane services but needs external PostgreSQL, Redis, RabbitMQ, MinIO
   return `version: "3.9"
 services:
@@ -32,7 +43,7 @@ services:
       POSTGRES_PASSWORD: plane
       POSTGRES_DB: plane
     volumes:
-      - plane_db:/var/lib/postgresql/data
+      - ${volumePrefix}_db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U plane -d plane"]
       interval: 5s
@@ -44,7 +55,7 @@ services:
     image: valkey/valkey:7.2.11-alpine
     restart: unless-stopped
     volumes:
-      - plane_redis:/data
+      - ${volumePrefix}_redis:/data
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
@@ -60,7 +71,7 @@ services:
       RABBITMQ_DEFAULT_PASS: plane
       RABBITMQ_DEFAULT_VHOST: plane
     volumes:
-      - plane_mq:/var/lib/rabbitmq
+      - ${volumePrefix}_mq:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "check_running"]
       interval: 10s
@@ -76,7 +87,7 @@ services:
       MINIO_ROOT_USER: plane
       MINIO_ROOT_PASSWORD: planeminio
     volumes:
-      - plane_minio:/data
+      - ${volumePrefix}_minio:/data
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 5s
@@ -114,21 +125,21 @@ services:
       SECRET_KEY: plane-local-secret-key-change-in-production
 
 volumes:
-  plane_db:
-  plane_redis:
-  plane_mq:
-  plane_minio:
+  ${volumePrefix}_db:
+  ${volumePrefix}_redis:
+  ${volumePrefix}_mq:
+  ${volumePrefix}_minio:
 `;
 }
 
-async function ensureComposeFile(content: string) {
+async function ensureComposeFile(composePath: string, content: string) {
   await mkdir(COMPOSE_DIR, { recursive: true });
-  if (existsSync(COMPOSE_PATH)) {
-    const current = await readFile(COMPOSE_PATH, "utf8");
+  if (existsSync(composePath)) {
+    const current = await readFile(composePath, "utf8");
     if (current === content) return;
   }
-  await writeFile(COMPOSE_PATH, content, "utf8");
-  info(`Wrote compose file to ${COMPOSE_PATH}`);
+  await writeFile(composePath, content, "utf8");
+  info(`Wrote compose file to ${composePath}`);
 }
 
 async function isContainerRunning(name: string): Promise<boolean> {
@@ -148,8 +159,8 @@ async function isContainerRunning(name: string): Promise<boolean> {
   }
 }
 
-async function startCompose(): Promise<void> {
-  await execFileAsync("docker", ["compose", "-f", COMPOSE_PATH, "up", "-d"]);
+async function startCompose(composePath: string): Promise<void> {
+  await execFileAsync("docker", ["compose", "-f", composePath, "up", "-d"]);
 }
 
 async function waitForHealth(
@@ -204,11 +215,12 @@ export async function ensurePlaneContainers(
     throw new Error("Plane is not running and skip_start=true; aborting.");
   }
 
+  const composePath = getComposePath(containerName);
   const composeContent = renderCompose(config);
-  await ensureComposeFile(composeContent);
+  await ensureComposeFile(composePath, composeContent);
   info("Starting Plane stack via docker compose...");
   try {
-    await startCompose();
+    await startCompose(composePath);
   } catch (err) {
     throw new Error(`Failed to start Plane stack: ${String(err)}`);
   }

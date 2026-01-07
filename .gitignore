@@ -14,3 +14,4 @@ test-results/
 .env.test.local
 .env.local
 .mcp.json
+.backups/
