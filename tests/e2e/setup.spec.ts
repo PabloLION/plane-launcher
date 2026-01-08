@@ -198,9 +198,11 @@ test.describe("plane-launcher setup credential validation", () => {
   });
 
   test("should error when only --api-key provided", async () => {
+    // Use --config to isolate from user's real config
+    const isolatedConfig = join(testDir, "config.toml");
     try {
       await execAsync(
-        `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "test-key"`,
+        `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --config "${isolatedConfig}" --api-key "test-key"`,
         { timeout: 10000 },
       );
       // Should not reach here
@@ -216,9 +218,11 @@ test.describe("plane-launcher setup credential validation", () => {
   });
 
   test("should error when only --workspace-slug provided", async () => {
+    // Use --config to isolate from user's real config
+    const isolatedConfig = join(testDir, "config.toml");
     try {
       await execAsync(
-        `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --workspace-slug "test-ws"`,
+        `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --config "${isolatedConfig}" --workspace-slug "test-ws"`,
         { timeout: 10000 },
       );
       // Should not reach here
@@ -251,10 +255,15 @@ test.describe("plane-launcher run credential validation", () => {
   });
 
   test("should error when run without credentials", async () => {
+    // Use --config to isolate from user's real config
+    const isolatedConfig = join(testDir, "config.toml");
     try {
-      await execAsync(`cd "${testDir}" && node "${LAUNCHER_PATH}"`, {
-        timeout: 10000,
-      });
+      await execAsync(
+        `cd "${testDir}" && node "${LAUNCHER_PATH}" --config "${isolatedConfig}"`,
+        {
+          timeout: 10000,
+        },
+      );
       // Should not reach here
       expect(true).toBe(false);
     } catch (error) {
