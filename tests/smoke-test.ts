@@ -31,7 +31,8 @@ import { promisify } from "node:util";
 const execAsync = promisify(exec);
 
 // Configuration
-const FRONTEND_PORT = process.env.FRONTEND_PORT ?? "9144";
+// Tests use port 9244 to avoid conflict with production on 9144
+const FRONTEND_PORT = process.env.FRONTEND_PORT ?? "9244";
 const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`;
 const TIMEOUT = Number.parseInt(process.env.TIMEOUT ?? "120", 10);
 const SKIP_E2E = process.env.SKIP_E2E === "true";
@@ -315,13 +316,15 @@ async function main(): Promise<void> {
   console.log(`      Timeout: ${TIMEOUT}s`);
   console.log("");
 
-  // Run launcher in background with test-specific container name
+  // Run launcher in background with test-specific container name and port
   launcherProcess = spawn(
     "node",
     [
       "dist/launcher.js",
       "--container-name",
       TEST_CONTAINER_NAME,
+      "--frontend-port",
+      FRONTEND_PORT,
       "--health-timeout",
       String(TIMEOUT),
     ],
@@ -386,9 +389,12 @@ async function main(): Promise<void> {
     console.log("[5/7] Running tests...");
 
     // Set nonce and timestamp as environment variables for tests
+    // Also pass PLANE_URL (for setup script) and FRONTEND_PORT (for Playwright)
     const testEnv = {
       SMOKE_TEST_NONCE: nonce,
       SMOKE_TEST_TIMESTAMP: timestamp,
+      PLANE_URL: FRONTEND_URL,
+      FRONTEND_PORT: FRONTEND_PORT,
     };
 
     // Build headed flag
