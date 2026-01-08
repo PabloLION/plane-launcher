@@ -24,6 +24,8 @@
     "setup:test-env:headed": "tsx scripts/setup-test-env.ts --timestamp --headed",
     "setup:test-env:reuse": "tsx scripts/setup-test-env.ts",
     "setup:test-env:reuse:headed": "tsx scripts/setup-test-env.ts --headed",
+    "db:backup": "tsx scripts/backup-db.ts",
+    "db:restore": "tsx scripts/restore-db.ts",
     "smoke": "FRESH_DB=true tsx tests/smoke-test.ts",
     "smoke:keep-db": "tsx tests/smoke-test.ts",
     "smoke:quick": "SKIP_E2E=true tsx tests/smoke-test.ts",
