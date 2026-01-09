@@ -67,19 +67,27 @@ export async function listProjects(
   config: ApiClientConfig,
   workspaceSlug: string,
 ): Promise<PlaneProject[]> {
-  const result = await apiRequest<{ results: PlaneProject[] }>(
+  // API may return paginated { results: [...] } or direct array depending on version
+  const result = await apiRequest<{ results: PlaneProject[] } | PlaneProject[]>(
     config,
     `/api/v1/workspaces/${workspaceSlug}/projects/`,
   );
-  if (result?.results) {
+
+  if (!result) {
+    return [];
+  }
+
+  // Handle paginated response
+  if ("results" in result && Array.isArray(result.results)) {
     return result.results;
   }
-  // Try without pagination wrapper (some Plane versions return array directly)
-  const directResult = await apiRequest<PlaneProject[]>(
-    config,
-    `/api/v1/workspaces/${workspaceSlug}/projects/`,
-  );
-  return directResult ?? [];
+
+  // Handle direct array response
+  if (Array.isArray(result)) {
+    return result;
+  }
+
+  return [];
 }
 
 /**

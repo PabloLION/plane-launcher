@@ -93,19 +93,27 @@ describe("listProjects", () => {
     const mockProjects = [
       { id: "p1", identifier: "PRJ1", name: "Project 1", description: "" },
     ];
-    mockFetch
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({}), // First call returns empty object (no results field)
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve(mockProjects),
-      });
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockProjects),
+    });
 
     const result = await listProjects(testConfig, "test-workspace");
 
     expect(result).toEqual(mockProjects);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns empty array when response has no results field and is not an array", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ someOtherField: "value" }),
+    });
+
+    const result = await listProjects(testConfig, "test-workspace");
+
+    expect(result).toEqual([]);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
   it("returns empty array when request fails", async () => {
