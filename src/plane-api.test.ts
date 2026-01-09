@@ -22,6 +22,36 @@ const testConfig = {
   backendUrl: "http://localhost:8000",
 };
 
+describe("apiRequest timeout", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("passes AbortSignal to fetch for timeout support", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ id: "test" }),
+    });
+
+    await validateCredentials(testConfig);
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+
+  it("returns null when request is aborted", async () => {
+    mockFetch.mockRejectedValue(new DOMException("Aborted", "AbortError"));
+
+    const result = await validateCredentials(testConfig);
+
+    expect(result).toBe(false);
+  });
+});
+
 describe("getWorkspaceBySlug", () => {
   beforeEach(() => {
     vi.clearAllMocks();

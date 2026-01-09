@@ -23,14 +23,21 @@ interface ApiClientConfig {
   backendUrl: string;
 }
 
+/** Default timeout for API requests in milliseconds */
+const API_TIMEOUT_MS = 30_000;
+
 async function apiRequest<T>(
   config: ApiClientConfig,
   path: string,
 ): Promise<T | null> {
   const url = `${config.backendUrl}${path}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+
   try {
     const res = await fetch(url, {
       headers: { "X-API-Key": config.apiKey },
+      signal: controller.signal,
     });
     if (!res.ok) {
       return null;
@@ -38,6 +45,8 @@ async function apiRequest<T>(
     return (await res.json()) as T;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
