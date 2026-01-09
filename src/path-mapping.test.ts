@@ -250,6 +250,47 @@ describe("generateMappingConfig", () => {
     expect(parsed.workspaceSlug).toBe("roundtrip");
     expect(parsed.defaultProjectId).toBe("proj-rt");
   });
+
+  it("escapes double quotes in values", async () => {
+    const generated = generateMappingConfig({
+      workspaceSlug: 'workspace-with-"quotes"',
+      apiKey: 'key-with-"special"-chars',
+    });
+
+    // Should contain escaped quotes
+    expect(generated).toContain(
+      'workspace_slug = "workspace-with-\\"quotes\\""',
+    );
+    expect(generated).toContain('api_key = "key-with-\\"special\\"-chars"');
+
+    // Verify it parses correctly
+    const dir = makeTempDir();
+    const configPath = join(dir, ".plane-launcher.toml");
+    writeFileSync(configPath, generated);
+
+    const parsed = await loadMappingConfig(configPath);
+    expect(parsed.workspaceSlug).toBe('workspace-with-"quotes"');
+    expect(parsed.apiKey).toBe('key-with-"special"-chars');
+  });
+
+  it("escapes backslashes in values", async () => {
+    const generated = generateMappingConfig({
+      workspaceSlug: "workspace\\with\\backslashes",
+    });
+
+    // Should contain escaped backslashes
+    expect(generated).toContain(
+      'workspace_slug = "workspace\\\\with\\\\backslashes"',
+    );
+
+    // Verify it parses correctly
+    const dir = makeTempDir();
+    const configPath = join(dir, ".plane-launcher.toml");
+    writeFileSync(configPath, generated);
+
+    const parsed = await loadMappingConfig(configPath);
+    expect(parsed.workspaceSlug).toBe("workspace\\with\\backslashes");
+  });
 });
 
 afterAll(() => {
