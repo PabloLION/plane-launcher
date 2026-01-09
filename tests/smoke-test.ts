@@ -42,6 +42,8 @@ const HEADED = process.env.HEADED === "true"; // Default false (headless)
 // Use separate container name for tests to isolate from production data
 // This ensures FRESH_DB=true only wipes test volumes, not production
 const TEST_CONTAINER_NAME = "plane-test";
+// Project name uses underscores for Docker Compose compatibility
+const TEST_PROJECT_NAME = TEST_CONTAINER_NAME.replace(/-/g, "_");
 const COMPOSE_FILE = path.join(
   os.homedir(),
   `.mcp-plane-local/docker/compose-${TEST_CONTAINER_NAME}.yaml`,
@@ -263,7 +265,9 @@ async function main(): Promise<void> {
   if (FRESH_DB && fs.existsSync(COMPOSE_FILE)) {
     console.log("[0.5/7] Wiping database volumes for fresh start...");
     try {
-      await execAsync(`docker compose -f "${COMPOSE_FILE}" down -v`);
+      await execAsync(
+        `docker compose -f "${COMPOSE_FILE}" -p ${TEST_PROJECT_NAME} down -v`,
+      );
       console.log("      Volumes cleared.");
     } catch {
       console.log("      No volumes to clear.");

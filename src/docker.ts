@@ -159,8 +159,19 @@ async function isContainerRunning(name: string): Promise<boolean> {
   }
 }
 
-async function startCompose(composePath: string): Promise<void> {
-  await execFileAsync("docker", ["compose", "-f", composePath, "up", "-d"]);
+async function startCompose(
+  composePath: string,
+  projectName: string,
+): Promise<void> {
+  await execFileAsync("docker", [
+    "compose",
+    "-f",
+    composePath,
+    "-p",
+    projectName,
+    "up",
+    "-d",
+  ]);
 }
 
 async function waitForHealth(
@@ -219,8 +230,10 @@ export async function ensurePlaneContainers(
   const composeContent = renderCompose(config);
   await ensureComposeFile(composePath, composeContent);
   info("Starting Plane stack via docker compose...");
+  // Use container name as project name to ensure test/prod isolation
+  const projectName = containerName.replace(/-/g, "_");
   try {
-    await startCompose(composePath);
+    await startCompose(composePath, projectName);
   } catch (err) {
     throw new Error(`Failed to start Plane stack: ${String(err)}`);
   }

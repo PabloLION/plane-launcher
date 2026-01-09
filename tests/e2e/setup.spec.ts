@@ -351,8 +351,10 @@ test.describe("plane-launcher setup with existing workspace", () => {
       JSON.stringify(existingConfig, null, 2),
     );
 
+    // Use --config to isolate from user's real config
+    const isolatedConfig = join(testDir, "config.toml");
     const { stdout, stderr } = await execAsync(
-      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --api-key "new-key" --workspace-slug "new-ws"`,
+      `cd "${testDir}" && node "${LAUNCHER_PATH}" setup --config "${isolatedConfig}" --api-key "new-key" --workspace-slug "new-ws"`,
       { timeout: 30000 },
     );
     const output = stdout + stderr;
