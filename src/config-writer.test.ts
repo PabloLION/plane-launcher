@@ -343,4 +343,22 @@ describe("writeConfigs", () => {
       "  2. Run 'plane-launcher' to start the MCP server",
     );
   });
+
+  it("warns about sensitive files and gitignore", async () => {
+    mockFetch.mockResolvedValue({ ok: true });
+
+    await writeConfigs(
+      credentials,
+      "http://localhost:9144",
+      "http://localhost:8000",
+      testDir,
+    );
+
+    expect(mockWarn).toHaveBeenCalledWith(
+      "\nSecurity note: .mcp.json and .plane-launcher.toml contain your API key.",
+    );
+    expect(mockWarn).toHaveBeenCalledWith(
+      "Add these files to .gitignore to avoid committing credentials:",
+    );
+  });
 });

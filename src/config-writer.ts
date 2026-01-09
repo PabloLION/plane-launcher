@@ -159,6 +159,14 @@ export async function writeConfigs(
     cwd,
   );
 
+  // Warn about sensitive files
+  warn(
+    "\nSecurity note: .mcp.json and .plane-launcher.toml contain your API key.",
+  );
+  warn("Add these files to .gitignore to avoid committing credentials:");
+  warn("  echo '.mcp.json' >> .gitignore");
+  warn("  echo '.plane-launcher.toml' >> .gitignore");
+
   info("\nConfiguration complete!");
   info("Next steps:");
   info("  1. Add .mcp.json to your Claude Desktop or Cursor configuration");
