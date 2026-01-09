@@ -98,6 +98,22 @@ describe("parseCliArgs", () => {
     expect(result.command).toBe("setup");
   });
 
+  it("parses link command", () => {
+    const result = parseCliArgs([
+      "node",
+      "mcp-plane-local",
+      "link",
+      "--api-key",
+      "token123",
+      "--workspace-slug",
+      "my-workspace",
+    ]);
+
+    expect(result.command).toBe("link");
+    expect(result.config.apiKey).toBe("token123");
+    expect(result.config.workspaceSlug).toBe("my-workspace");
+  });
+
   it("parses --headed flag", () => {
     const result = parseCliArgs([
       "node",

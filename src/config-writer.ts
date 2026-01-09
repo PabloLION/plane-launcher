@@ -140,6 +140,7 @@ export async function writeConfigs(
   frontendUrl: string,
   backendUrl: string,
   cwd: string = process.cwd(),
+  defaultProjectId?: string,
 ): Promise<ConfigWriteResult> {
   info("Writing configuration files...");
 
@@ -154,7 +155,7 @@ export async function writeConfigs(
   const mappingResult = await writeMappingConfig(
     credentials.workspaceSlug,
     credentials.apiToken,
-    undefined, // defaultProjectId - can be set later
+    defaultProjectId,
     cwd,
   );
 

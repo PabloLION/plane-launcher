@@ -1,0 +1,109 @@
+/**
+ * Plane API client for workspace and project operations.
+ * Used by setup flow to check existing resources before creating new ones.
+ */
+
+import { info, warn } from "./logger.js";
+
+export interface PlaneWorkspace {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface PlaneProject {
+  id: string;
+  identifier: string;
+  name: string;
+  description: string;
+}
+
+interface ApiClientConfig {
+  apiKey: string;
+  backendUrl: string;
+}
+
+async function apiRequest<T>(
+  config: ApiClientConfig,
+  path: string,
+): Promise<T | null> {
+  const url = `${config.backendUrl}${path}`;
+  try {
+    const res = await fetch(url, {
+      headers: { "X-API-Key": config.apiKey },
+    });
+    if (!res.ok) {
+      return null;
+    }
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check if a workspace exists by its slug.
+ * @returns Workspace data if exists, null otherwise
+ */
+export async function getWorkspaceBySlug(
+  config: ApiClientConfig,
+  slug: string,
+): Promise<PlaneWorkspace | null> {
+  const result = await apiRequest<PlaneWorkspace>(
+    config,
+    `/api/v1/workspaces/${slug}/`,
+  );
+  if (result) {
+    info(`Found existing workspace: ${result.name} (${result.slug})`);
+  }
+  return result;
+}
+
+/**
+ * List all projects in a workspace.
+ * @returns Array of projects, empty array if workspace not found or error
+ */
+export async function listProjects(
+  config: ApiClientConfig,
+  workspaceSlug: string,
+): Promise<PlaneProject[]> {
+  const result = await apiRequest<{ results: PlaneProject[] }>(
+    config,
+    `/api/v1/workspaces/${workspaceSlug}/projects/`,
+  );
+  if (result?.results) {
+    return result.results;
+  }
+  // Try without pagination wrapper (some Plane versions return array directly)
+  const directResult = await apiRequest<PlaneProject[]>(
+    config,
+    `/api/v1/workspaces/${workspaceSlug}/projects/`,
+  );
+  return directResult ?? [];
+}
+
+/**
+ * Check if we have valid credentials to access Plane API.
+ * @returns true if API key is valid and can access Plane
+ */
+export async function validateCredentials(
+  config: ApiClientConfig,
+): Promise<boolean> {
+  const result = await apiRequest<{ id: string }>(config, "/api/v1/users/me/");
+  return result !== null;
+}
+
+/**
+ * Check if a workspace exists and we have access to it.
+ * Used to determine if we need browser onboarding or can reuse existing workspace.
+ */
+export async function checkWorkspaceAccess(
+  config: ApiClientConfig,
+  slug: string,
+): Promise<{ exists: boolean; workspace: PlaneWorkspace | null }> {
+  const workspace = await getWorkspaceBySlug(config, slug);
+  return {
+    exists: workspace !== null,
+    workspace,
+  };
+}

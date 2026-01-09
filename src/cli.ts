@@ -7,14 +7,15 @@ import type { LauncherConfig } from "./types.js";
 type CliPartialConfig = Partial<LauncherConfig> & { configPath?: string };
 
 export interface ParsedArgs {
-  command: "run" | "setup";
+  command: "run" | "setup" | "link";
   config: CliPartialConfig;
 }
 
 export function parseCliArgs(argv = process.argv): ParsedArgs {
-  // Check for setup command before Commander parses (to avoid subcommand issues)
+  // Check for subcommands before Commander parses (to avoid subcommand issues)
   const isSetup = argv.includes("setup");
-  const filteredArgv = argv.filter((arg) => arg !== "setup");
+  const isLink = argv.includes("link");
+  const filteredArgv = argv.filter((arg) => arg !== "setup" && arg !== "link");
 
   const program = new Command();
 
@@ -68,5 +69,6 @@ export function parseCliArgs(argv = process.argv): ParsedArgs {
   if (opts.profile) result.profile = opts.profile;
   if (opts.headed !== undefined) result.headed = Boolean(opts.headed);
 
-  return { command: isSetup ? "setup" : "run", config: result };
+  const command = isSetup ? "setup" : isLink ? "link" : "run";
+  return { command, config: result };
 }
