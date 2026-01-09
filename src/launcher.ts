@@ -9,11 +9,11 @@ import { ensurePlaneContainers } from "./docker.js";
 import { writeStructuredError } from "./errors.js";
 import { error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
-import { runOnboarding } from "./onboarding.js";
 import {
   detectPrerequisites,
   printPrerequisiteStatus,
 } from "./prerequisites.js";
+import { runOnboarding } from "./setup.js";
 import type { ResolvedLauncherConfig } from "./types.js";
 
 async function runSetup(config: ResolvedLauncherConfig): Promise<void> {

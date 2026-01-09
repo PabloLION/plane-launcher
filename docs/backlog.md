@@ -5,19 +5,47 @@ by priority.
 
 ## In Progress
 
-### Epic 6: User Onboarding
+### Path-to-Project Mapping
 
-**Epic:** [docs/prd/epic-6.user-onboarding.md](prd/epic-6.user-onboarding.md)
+**Context:** The MCP server requires `project_id` (UUID) on every tool call but
+maintains no "current project" state. Agents must either be told the project
+UUID upfront or query `get_projects` and match by name. This creates friction
+for developers working across multiple projects in different directories.
 
-Streamlined onboarding for first-time users. Handles workspace creation, API
-token generation, and config file setup automatically.
+**Enhancement:** Implement automatic project discovery based on current working
+directory:
 
-| Story | Title                         | Status | Issue  |
-| ----- | ----------------------------- | ------ | ------ |
-| 6.1   | Smart Prerequisites Detection | Draft  | -      |
-| 6.2   | Playwright Browser Onboarding | Draft  | DEV-11 |
-| 6.3   | Config File Generation        | Draft  | -      |
-| 6.4   | Manual Credential CLI Flags   | Draft  | DEV-9  |
+1. **Refactor:** Rename `src/onboarding.ts` → extract `generateWorkspaceSlug` to
+   `src/slug.ts` (file is incorrectly named for its path-hashing purpose).
+
+2. **Local mapping file** (`~/.mcp-plane-local/project-paths.toml`):
+
+   ```toml
+   [projects]
+   "/Users/dev/repos/frontend" = "uuid-for-frontend-project"
+   "/Users/dev/repos/backend" = "uuid-for-backend-project"
+   "/Users/dev/repos/mobile" = "uuid-for-mobile-project"
+   ```
+
+3. **Environment variable injection**: Read `PWD` or `CWD` at startup, look up
+   in mapping, and pass `PLANE_PROJECT_ID` to MCP server environment (if
+   supported) or expose via a new tool.
+
+4. **CLI commands** for managing mappings:
+   - `plane-launcher link <project-id>` - Link current directory to a project
+   - `plane-launcher unlink` - Remove current directory mapping
+   - `plane-launcher projects` - List all path mappings
+
+5. **Fallback behavior**: If no mapping found, agents use `get_projects` as
+   before.
+
+**Open questions:**
+
+- Should mapping support glob patterns for monorepos? (e.g.,
+  `/repos/monorepo/*`)
+- Should we cache project list locally to enable name-to-UUID resolution?
+
+**Status:** In Progress
 
 ---
 
@@ -38,45 +66,6 @@ workspace mapping breaks.
    - Option B: Keep existing workspace (update stored path)
    - Option C: Migrate issues from old workspace to new (if both exist)
 4. Add `plane-launcher migrate` command for manual migration.
-
-**Status:** Ready for design
-
-### Path-to-Project Mapping
-
-**Context:** The MCP server requires `project_id` (UUID) on every tool call but
-maintains no "current project" state. Agents must either be told the project
-UUID upfront or query `get_projects` and match by name. This creates friction
-for developers working across multiple projects in different directories.
-
-**Enhancement:** Implement automatic project discovery based on current working
-directory:
-
-1. **Local mapping file** (`~/.mcp-plane-local/project-paths.toml`):
-
-   ```toml
-   [projects]
-   "/Users/dev/repos/frontend" = "uuid-for-frontend-project"
-   "/Users/dev/repos/backend" = "uuid-for-backend-project"
-   "/Users/dev/repos/mobile" = "uuid-for-mobile-project"
-   ```
-
-2. **Environment variable injection**: Read `PWD` or `CWD` at startup, look up
-   in mapping, and pass `PLANE_PROJECT_ID` to MCP server environment (if
-   supported) or expose via a new tool.
-
-3. **CLI commands** for managing mappings:
-   - `plane-launcher link <project-id>` - Link current directory to a project
-   - `plane-launcher unlink` - Remove current directory mapping
-   - `plane-launcher projects` - List all path mappings
-
-4. **Fallback behavior**: If no mapping found, agents use `get_projects` as
-   before.
-
-**Open questions:**
-
-- Should mapping support glob patterns for monorepos? (e.g.,
-  `/repos/monorepo/*`)
-- Should we cache project list locally to enable name-to-UUID resolution?
 
 **Status:** Ready for design
 

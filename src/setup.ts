@@ -22,6 +22,19 @@ export interface OnboardingOptions {
 const DEFAULT_AGENT_EMAIL = "agent@plane.local";
 const DEFAULT_AGENT_PASSWORD = "PlaneAgent123!";
 
+/**
+ * Generate a workspace slug from the current working directory.
+ *
+ * Format: `{folder-name}-{4-char-hash}` (e.g., `my-project-a1b2`)
+ *
+ * The hash disambiguates folders with the same name in different locations.
+ * We use MD5 because:
+ * - It's built into Node.js (no external dependencies)
+ * - It's faster than SHA-256 (~2x)
+ * - Security doesn't matter here (just disambiguation, not cryptographic use)
+ * - We only use 4 hex chars anyway, so any hash algorithm suffices
+ * - No need to reverse the hash (one-way is fine)
+ */
 export function generateWorkspaceSlug(cwd: string = process.cwd()): string {
   const folderName = basename(cwd)
     .toLowerCase()
@@ -29,7 +42,7 @@ export function generateWorkspaceSlug(cwd: string = process.cwd()): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
 
-  const hash = createHash("sha256").update(cwd).digest("hex").slice(0, 4);
+  const hash = createHash("md5").update(cwd).digest("hex").slice(0, 4);
 
   return `${folderName}-${hash}`;
 }

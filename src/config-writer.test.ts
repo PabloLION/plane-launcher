@@ -28,7 +28,7 @@ import {
   writeConfigs,
   writeMcpJson,
 } from "./config-writer.js";
-import type { OnboardingCredentials } from "./onboarding.js";
+import type { OnboardingCredentials } from "./setup.js";
 
 describe("writeMcpJson", () => {
   let testDir: string;

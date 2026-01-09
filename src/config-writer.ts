@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { info, warn } from "./logger.js";
-import type { OnboardingCredentials } from "./onboarding.js";
+import type { OnboardingCredentials } from "./setup.js";
 
 const CONFIG_HOME = join(homedir(), ".mcp-plane-local");
 const CONFIG_TOML_PATH = join(CONFIG_HOME, "config.toml");

@@ -77,7 +77,7 @@ import {
   generateWorkspaceSlug,
   runBrowserOnboarding,
   runOnboarding,
-} from "./onboarding.js";
+} from "./setup.js";
 
 describe("generateWorkspaceSlug", () => {
   it("generates slug from folder name and hash", () => {
