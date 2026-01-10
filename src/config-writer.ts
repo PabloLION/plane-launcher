@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { info, warn } from "./logger.js";
+import { generateMappingConfig, getMappingConfigPath } from "./path-mapping.js";
 import type { OnboardingCredentials } from "./setup.js";
 
 const CONFIG_HOME = join(homedir(), ".mcp-plane-local");
@@ -12,7 +13,9 @@ const CONFIG_TOML_PATH = join(CONFIG_HOME, "config.toml");
 export interface ConfigWriteResult {
   mcpJsonPath: string;
   configTomlPath: string;
+  mappingConfigPath: string;
   backedUpMcpJson: boolean;
+  backedUpMappingConfig: boolean;
 }
 
 function generateMcpJsonContent(
@@ -96,6 +99,28 @@ export async function updateConfigToml(
   return CONFIG_TOML_PATH;
 }
 
+export async function writeMappingConfig(
+  workspaceSlug: string,
+  apiKey?: string,
+  defaultProjectId?: string,
+  cwd: string = process.cwd(),
+): Promise<{ path: string; backedUp: boolean }> {
+  const configPath = getMappingConfigPath(cwd);
+
+  const backedUp = await backupFile(configPath);
+
+  const content = generateMappingConfig({
+    workspaceSlug,
+    defaultProjectId,
+    apiKey,
+  });
+  await writeFile(configPath, content, "utf8");
+
+  info(`Wrote workspace mapping to ${configPath}`);
+
+  return { path: configPath, backedUp };
+}
+
 export async function validateApiKey(
   apiToken: string,
   backendUrl: string,
@@ -115,6 +140,7 @@ export async function writeConfigs(
   frontendUrl: string,
   backendUrl: string,
   cwd: string = process.cwd(),
+  defaultProjectId?: string,
 ): Promise<ConfigWriteResult> {
   info("Writing configuration files...");
 
@@ -126,6 +152,20 @@ export async function writeConfigs(
 
   const mcpResult = await writeMcpJson(credentials, frontendUrl, cwd);
   const configTomlPath = await updateConfigToml(credentials, cwd);
+  const mappingResult = await writeMappingConfig(
+    credentials.workspaceSlug,
+    credentials.apiToken,
+    defaultProjectId,
+    cwd,
+  );
+
+  // Warn about sensitive files
+  warn(
+    "\nSecurity note: .mcp.json and .plane-launcher.toml contain your API key.",
+  );
+  warn("Add these files to .gitignore to avoid committing credentials:");
+  warn("  echo '.mcp.json' >> .gitignore");
+  warn("  echo '.plane-launcher.toml' >> .gitignore");
 
   info("\nConfiguration complete!");
   info("Next steps:");
@@ -135,6 +175,8 @@ export async function writeConfigs(
   return {
     mcpJsonPath: mcpResult.path,
     configTomlPath,
+    mappingConfigPath: mappingResult.path,
     backedUpMcpJson: mcpResult.backedUp,
+    backedUpMappingConfig: mappingResult.backedUp,
   };
 }
