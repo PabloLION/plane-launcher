@@ -23,7 +23,6 @@ const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
 import {
-  updateConfigToml,
   validateApiKey,
   writeConfigs,
   writeMappingConfig,
@@ -90,40 +89,6 @@ describe("writeMcpJson", () => {
       "utf8",
     );
     expect(JSON.parse(backupContent)).toEqual({ existing: true });
-  });
-});
-
-describe("updateConfigToml", () => {
-  let testDir: string;
-  const credentials: OnboardingCredentials = {
-    workspaceSlug: "test-workspace-abcd",
-    userEmail: "agent@plane.local",
-    apiToken: "test-api-token-12345",
-  };
-
-  beforeEach(async () => {
-    testDir = join(tmpdir(), `config-toml-test-${Date.now()}`);
-    await mkdir(testDir, { recursive: true });
-  });
-
-  afterEach(async () => {
-    if (existsSync(testDir)) {
-      await rm(testDir, { recursive: true });
-    }
-  });
-
-  it("writes config.toml with credentials", async () => {
-    const path = await updateConfigToml(credentials, testDir);
-
-    expect(path).toContain("config.toml");
-
-    const content = await readFile(path, "utf8");
-
-    expect(content).toContain(
-      `workspace_slug = "${credentials.workspaceSlug}"`,
-    );
-    expect(content).toContain(`api_key = "${credentials.apiToken}"`);
-    expect(content).toContain(`original_path = "${testDir}"`);
   });
 });
 
@@ -263,7 +228,6 @@ describe("writeConfigs", () => {
     );
 
     expect(result.mcpJsonPath).toBe(join(testDir, ".mcp.json"));
-    expect(result.configTomlPath).toContain("config.toml");
     expect(result.mappingConfigPath).toBe(
       join(testDir, ".plane-launcher.toml"),
     );
@@ -272,7 +236,6 @@ describe("writeConfigs", () => {
 
     // Verify files were written
     expect(existsSync(result.mcpJsonPath)).toBe(true);
-    expect(existsSync(result.configTomlPath)).toBe(true);
     expect(existsSync(result.mappingConfigPath)).toBe(true);
 
     // Verify info messages were logged
