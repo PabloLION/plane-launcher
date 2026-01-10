@@ -1,90 +1,25 @@
 # Backlog
 
-Future enhancements and improvements for plane-launcher. Items are categorized
-by priority.
-
-> **Note**: Most issues are now tracked in Plane (DEV project). This file
-> contains items that are blocked or require external changes.
-
-## In Progress
-
-### Path-to-Project Mapping
-
-**Context:** The MCP server requires `project_id` (UUID) on every tool call but
-maintains no "current project" state. Agents must either be told the project
-UUID upfront or query `get_projects` and match by name. This creates friction
-for developers working across multiple projects in different directories.
-
-**Enhancement:** Implement automatic project discovery based on current working
-directory:
-
-1. **Refactor:** Rename `src/onboarding.ts` → extract `generateWorkspaceSlug` to
-   `src/slug.ts` (file is incorrectly named for its path-hashing purpose).
-
-2. **Local mapping file** (`~/.mcp-plane-local/project-paths.toml`):
-
-   ```toml
-   [projects]
-   "/Users/dev/repos/frontend" = "uuid-for-frontend-project"
-   "/Users/dev/repos/backend" = "uuid-for-backend-project"
-   "/Users/dev/repos/mobile" = "uuid-for-mobile-project"
-   ```
-
-3. **Environment variable injection**: Read `PWD` or `CWD` at startup, look up
-   in mapping, and pass `PLANE_PROJECT_ID` to MCP server environment (if
-   supported) or expose via a new tool.
-
-4. **CLI commands** for managing mappings:
-   - `plane-launcher link <project-id>` - Link current directory to a project
-   - `plane-launcher unlink` - Remove current directory mapping
-   - `plane-launcher projects` - List all path mappings
-
-5. **Fallback behavior**: If no mapping found, agents use `get_projects` as
-   before.
-
-**Open questions:**
-
-- Should mapping support glob patterns for monorepos? (e.g.,
-  `/repos/monorepo/*`)
-- Should we cache project list locally to enable name-to-UUID resolution?
-
-**Status:** In Progress
-
----
+> **Note**: All issues are tracked in [Plane DEV project](http://localhost:9144/plane-launcher/projects/433cf9df-1e48-4108-80c0-c3352dc83deb/issues/).
+> This file provides context for blocked items and non-goals only.
 
 ## Blocked
 
-### HTTP Transport Support for MCP
+### DEV-2: HTTP Transport Support for MCP
 
 **Context:** The `mcp_port` (default 9143) configuration exists but is currently
 unused. The MCP server communicates via stdio, which is the standard transport
 for local tools.
 
-**Enhancement:** When `@makeplane/plane-mcp-server` adds Streamable HTTP
-transport support, update the launcher to:
-
-1. Detect transport mode (stdio vs HTTP) from configuration or server
-   capabilities
-2. If HTTP mode, start the MCP server with the configured port
-3. Update health checks to verify HTTP endpoint availability
-4. Document the new transport option
-
-**Reference:** MCP specification supports multiple transports:
-
-- **stdio** (current): Direct process communication, used for local tools
-- **Streamable HTTP** (future): HTTP-based transport for remote scenarios
-
-**Status:** Blocked - waiting for upstream MCP server to add HTTP support
+**Status:** Blocked - waiting for upstream `@makeplane/plane-mcp-server` to add
+HTTP transport support.
 
 ---
 
-### CLI-Only Onboarding Fallback (DEV-8)
+### DEV-8: CLI-Only Onboarding Fallback
 
 **Context:** Story 6.3 was planned for headless environments where browser
 automation isn't possible.
-
-**Enhancement:** Interactive CLI prompts to guide users through manual setup
-when no browser is available.
 
 **Status:** Blocked - requires API for workspace/token creation which Plane
 doesn't provide. Browser automation is mandatory for initial setup.
@@ -93,7 +28,7 @@ doesn't provide. Browser automation is mandatory for initial setup.
 
 ## Non-Goals
 
-### Multi-Workspace Routing
+### DEV-3: Multi-Workspace Routing
 
 **Context:** The current implementation connects to a single Plane workspace at
 a time via `PLANE_WORKSPACE_SLUG`. Users with multiple workspaces must use
@@ -102,41 +37,3 @@ profiles to switch.
 **Status:** Non-goal - MCP protocol doesn't transmit client working directory;
 would require upstream changes to Plane MCP server or complex proxy layer.
 See Epic 7 Story 7.2 for details.
-
----
-
-## Low Priority
-
-### Container Cleanup on Failed Start
-
-**Context:** If Docker compose starts but health checks never pass, containers
-may be left in a partially running state.
-
-**Enhancement:** Add optional cleanup logic:
-
-1. Track containers started by this launcher session
-2. On health timeout, offer to stop/remove partial containers
-3. Add `--cleanup-on-fail` flag to enable automatic cleanup
-
-**Status:** Nice-to-have
-
----
-
-## Completed
-
-- **DEV-29**: Remove credential duplication from global config → Moved to Plane
-- **DEV-30**: default_project_id is collected but unused → Moved to Plane
-- **DEV-31**: Workspace migration on folder move → Moved to Plane
-- **DEV-32**: Consolidate config files → Moved to Plane
-- **DEV-33**: Multi-account support → Moved to Plane
-
----
-
-## Format
-
-Each backlog item should include:
-
-- **Title**: Brief description
-- **Context**: Why this matters
-- **Enhancement**: What needs to be done
-- **Status**: Current state (Research needed / Blocked / Ready / In Progress)
