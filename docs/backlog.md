@@ -7,10 +7,7 @@
 
 ## Current Priorities (High)
 
-### DEV-31: Workspace migration on folder move
-
-When a project folder is moved/renamed, the workspace association breaks. Need
-migration tooling or path-independent identification.
+(No high-priority items)
 
 ---
 
@@ -42,6 +39,19 @@ See Epic 7 Story 7.2 for details.
 ---
 
 ## Recently Completed
+
+### DEV-31: Workspace migration on folder move
+
+**Context:** Originally thought folder moves would break workspace association.
+Analysis shows this is a non-issue:
+
+- `.mcp.json` contains `workspace_slug` + `api_key` and travels with the folder
+- `resolveWorkspaceFromPath()` reads credentials from `.mcp.json`, not path
+- `setup` validates workspace via API before regenerating (preserves existing)
+- `link` command exists to re-link directories if `.mcp.json` is lost
+
+**Status:** Non-issue - current implementation already handles folder moves
+correctly.
 
 ### DEV-32: Consolidate config to .mcp.json only
 
