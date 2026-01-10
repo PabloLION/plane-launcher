@@ -33,20 +33,22 @@ directory, eliminating the need to manually specify `--workspace` and
 
 ## Stories
 
-| Story | Title                          | Priority | Issue |
-| ----- | ------------------------------ | -------- | ----- |
-| 7.1   | Core Path-to-Workspace Mapping | High     | DEV-1 |
-| 7.2   | Multi-Workspace Routing        | Low      | DEV-3 |
-| 7.3   | Per-Directory Setup Workflow   | Medium   | DEV-20 |
-| 7.4   | Platform-Specific Config Paths | Low      | DEV-21 |
+| Story | Title                          | Priority | Issue  | Status   |
+| ----- | ------------------------------ | -------- | ------ | -------- |
+| 7.1   | Core Path-to-Workspace Mapping | High     | DEV-1  | Done     |
+| 7.2   | Multi-Workspace Routing        | N/A      | DEV-3  | Non-goal |
+| 7.3   | Per-Directory Setup Workflow   | Medium   | DEV-20 | Done     |
+| 7.4   | Platform-Specific Config Paths | Low      | DEV-21 | Done     |
 
 ### Story Summaries
 
 **7.1 Core Path-to-Workspace Mapping (DEV-1):** Implement the mapping file
 format and resolution logic. Store workspace + default project per directory.
 
-**7.2 Multi-Workspace Routing (DEV-3):** Support switching between different
-workspaces within a single MCP session based on working directory changes.
+**7.2 Multi-Workspace Routing (DEV-3):** ~~Support switching between different
+workspaces within a single MCP session based on working directory changes.~~
+**Non-goal:** MCP protocol doesn't transmit client working directory; would
+require upstream changes to Plane MCP server or complex proxy layer.
 
 **7.3 Per-Directory Setup Workflow (DEV-20):** Streamline `setup` command to
 create mapping config automatically, with optional browser automation for

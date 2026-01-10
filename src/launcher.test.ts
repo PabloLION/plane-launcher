@@ -18,6 +18,8 @@ import {
   vi,
 } from "vitest";
 
+import { getErrorDir } from "./platform-paths.js";
+
 const execMock = vi.hoisted(() => vi.fn());
 const spawnMock = vi.hoisted(() => vi.fn());
 const onceMock = vi.hoisted(() => vi.fn());
@@ -49,7 +51,7 @@ describe("launcher error integration", () => {
 
   it("writes structured error JSON on Docker failure", async () => {
     const home = makeHome();
-    const errorDir = join(home, ".mcp-plane-local", "errors");
+    const errorDir = getErrorDir();
 
     // Mock docker ps to fail (simulating Docker not running)
     execMock.mockImplementation((_cmd, _args, cb) => {
@@ -95,7 +97,7 @@ describe("launcher error integration", () => {
 
   it("writes error with correct fields on config validation failure", async () => {
     const home = makeHome();
-    const errorDir = join(home, ".mcp-plane-local", "errors");
+    const errorDir = getErrorDir();
 
     const { main } = await import("./launcher.js");
 
@@ -373,7 +375,7 @@ describe("launcher error write failure", () => {
 
   it("handles non-Error thrown objects", async () => {
     const home = makeHome();
-    const errorDir = join(home, ".mcp-plane-local", "errors");
+    const errorDir = getErrorDir();
 
     // Mock docker to throw a non-Error object
     execMock.mockImplementation((_cmd, _args, _cb) => {

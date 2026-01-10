@@ -31,8 +31,8 @@ describe("config resolution", () => {
   it("uses default config path when configPath not provided", async () => {
     const result = await resolveConfig({});
 
-    // Should use default config path (~/.mcp-plane-local/config.toml)
-    expect(result.configPath).toContain(".mcp-plane-local");
+    // Should use platform-specific config path containing mcp-plane-local
+    expect(result.configPath).toContain("mcp-plane-local");
     expect(result.configPath).toContain("config.toml");
   });
 

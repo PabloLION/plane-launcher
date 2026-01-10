@@ -7,6 +7,7 @@ import { parse as parseToml } from "toml";
 
 import { info } from "./logger.js";
 import { resolveWorkspaceFromPath } from "./path-mapping.js";
+import { getConfigPath, getErrorDir } from "./platform-paths.js";
 import type {
   LauncherConfig,
   ProfileOverrides,
@@ -23,9 +24,8 @@ const DEFAULT_FRONTEND_URL = `http://localhost:${DEFAULT_FRONTEND_PORT}`;
 const DEFAULT_BACKEND_URL = DEFAULT_FRONTEND_URL;
 const DEFAULT_IMAGE_TAG = "stable";
 const DEFAULT_HEALTH_TIMEOUT_SECONDS = 60;
-const CONFIG_HOME = join(homedir(), ".mcp-plane-local");
-const DEFAULT_CONFIG_PATH = join(CONFIG_HOME, "config.toml");
-const DEFAULT_ERROR_DIR = join(CONFIG_HOME, "errors");
+const DEFAULT_CONFIG_PATH = getConfigPath();
+const DEFAULT_ERROR_DIR = getErrorDir();
 
 type PartialConfig = Partial<LauncherConfig> & { configPath?: string };
 
