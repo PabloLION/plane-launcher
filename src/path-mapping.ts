@@ -18,14 +18,12 @@ const MAX_TRAVERSAL_DEPTH = 50;
  */
 export interface WorkspaceMapping {
   workspaceSlug: string;
-  defaultProjectId?: string;
   apiKey?: string;
 }
 
 /** TOML key mapping for workspace config */
 const MAPPING_KEY_MAP: Record<string, keyof WorkspaceMapping> = {
   workspace_slug: "workspaceSlug",
-  default_project_id: "defaultProjectId",
   api_key: "apiKey",
 };
 
@@ -35,8 +33,6 @@ const MAPPING_KEY_MAP: Record<string, keyof WorkspaceMapping> = {
 export interface WorkspaceResolution {
   /** Resolved workspace slug */
   workspaceSlug: string;
-  /** Default project ID (if configured) */
-  defaultProjectId?: string;
   /** API key (if stored in mapping file) */
   apiKey?: string;
   /** Path to the config file that was used */
@@ -135,7 +131,6 @@ export async function resolveWorkspaceFromPath(
 
     return {
       workspaceSlug: mapping.workspaceSlug,
-      defaultProjectId: mapping.defaultProjectId,
       apiKey: mapping.apiKey,
       configPath,
     };
@@ -177,12 +172,6 @@ export function generateMappingConfig(mapping: WorkspaceMapping): string {
     "",
     `workspace_slug = "${escapeTomlValue(mapping.workspaceSlug)}"`,
   ];
-
-  if (mapping.defaultProjectId) {
-    lines.push(
-      `default_project_id = "${escapeTomlValue(mapping.defaultProjectId)}"`,
-    );
-  }
 
   if (mapping.apiKey) {
     lines.push(`api_key = "${escapeTomlValue(mapping.apiKey)}"`);

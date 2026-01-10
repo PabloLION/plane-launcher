@@ -9,53 +9,12 @@ import { ensurePlaneContainers } from "./docker.js";
 import { writeStructuredError } from "./errors.js";
 import { debug, debugJson, error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
-import { listProjects } from "./plane-api.js";
 import {
   detectPrerequisites,
   printPrerequisiteStatus,
 } from "./prerequisites.js";
-import { closePrompts, selectPrompt } from "./prompts.js";
 import { runOnboarding } from "./setup.js";
 import type { ResolvedLauncherConfig } from "./types.js";
-
-/**
- * Prompt user to select a default project from the workspace.
- * @returns Project ID if selected, undefined if skipped
- */
-async function selectDefaultProject(
-  apiKey: string,
-  workspaceSlug: string,
-  backendUrl: string,
-): Promise<string | undefined> {
-  try {
-    const projects = await listProjects({ apiKey, backendUrl }, workspaceSlug);
-
-    if (projects.length === 0) {
-      info(
-        "\nNo projects found in workspace. Skipping default project selection.",
-      );
-      return undefined;
-    }
-
-    const selected = await selectPrompt(
-      "Select a default project for this directory:",
-      projects.map((p) => ({
-        label: `${p.name} (${p.identifier})`,
-        value: p.id,
-      })),
-    );
-
-    if (selected) {
-      const project = projects.find((p) => p.id === selected);
-      info(`Selected default project: ${project?.name ?? selected}`);
-    }
-
-    return selected ?? undefined;
-  } catch (err) {
-    info(`\nCould not fetch projects: ${err}`);
-    return undefined;
-  }
-}
 
 async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
   // Validate partial credentials - both must be provided together or neither
@@ -105,11 +64,6 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
   if (result.hasManualCredentials && result.needsConfigGeneration) {
     // Manual credentials provided via CLI - skip browser, just write config
     info("\nUsing manual credentials (--api-key and --workspace-slug)...");
-    const defaultProjectId = await selectDefaultProject(
-      config.apiKey || "",
-      config.workspaceSlug || "",
-      config.backendUrl,
-    );
     await writeConfigs(
       {
         workspaceSlug: config.workspaceSlug || "",
@@ -119,7 +73,6 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
       config.frontendUrl,
       config.backendUrl,
       process.cwd(),
-      defaultProjectId,
     );
   } else if (result.needsBrowserOnboarding) {
     info("\nStarting browser onboarding...");
@@ -130,20 +83,12 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
       info(`  User: ${credentials.userEmail}`);
       info(`  API Token: ${credentials.apiToken.slice(0, 8)}...`);
 
-      // Prompt for default project selection
-      const defaultProjectId = await selectDefaultProject(
-        credentials.apiToken,
-        credentials.workspaceSlug,
-        config.backendUrl,
-      );
-
       // Write config files with credentials
       await writeConfigs(
         credentials,
         config.frontendUrl,
         config.backendUrl,
         process.cwd(),
-        defaultProjectId,
       );
     } catch (err) {
       error(`Browser onboarding failed: ${err}`);
@@ -153,11 +98,6 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
   } else if (result.needsConfigGeneration && result.status.tokenExists) {
     // Token exists but no .mcp.json - generate config with existing credentials
     info("\nGenerating config files with existing credentials...");
-    const defaultProjectId = await selectDefaultProject(
-      config.apiKey || "",
-      config.workspaceSlug || "",
-      config.backendUrl,
-    );
     await writeConfigs(
       {
         workspaceSlug: config.workspaceSlug || "",
@@ -167,7 +107,6 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
       config.frontendUrl,
       config.backendUrl,
       process.cwd(),
-      defaultProjectId,
     );
   }
   /* v8 ignore stop */
@@ -192,13 +131,6 @@ async function runLink(config: ResolvedLauncherConfig): Promise<void> {
 
   info(`Linking current directory to workspace: ${config.workspaceSlug}`);
 
-  // Prompt for default project selection
-  const defaultProjectId = await selectDefaultProject(
-    config.apiKey,
-    config.workspaceSlug,
-    config.backendUrl,
-  );
-
   // Write config files
   await writeConfigs(
     {
@@ -209,7 +141,6 @@ async function runLink(config: ResolvedLauncherConfig): Promise<void> {
     config.frontendUrl,
     config.backendUrl,
     process.cwd(),
-    defaultProjectId,
   );
 
   info("\nDirectory linked successfully!");

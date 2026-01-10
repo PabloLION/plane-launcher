@@ -142,12 +142,7 @@ describe("writeMappingConfig", () => {
   });
 
   it("writes .plane-launcher.toml with workspace slug", async () => {
-    const result = await writeMappingConfig(
-      "my-workspace",
-      undefined,
-      undefined,
-      testDir,
-    );
+    const result = await writeMappingConfig("my-workspace", undefined, testDir);
 
     expect(result.path).toBe(join(testDir, ".plane-launcher.toml"));
     expect(result.backedUp).toBe(false);
@@ -160,14 +155,12 @@ describe("writeMappingConfig", () => {
     const result = await writeMappingConfig(
       "my-workspace",
       "api-key-123",
-      "project-456",
       testDir,
     );
 
     const content = await readFile(result.path, "utf8");
     expect(content).toContain('workspace_slug = "my-workspace"');
     expect(content).toContain('api_key = "api-key-123"');
-    expect(content).toContain('default_project_id = "project-456"');
   });
 
   it("backs up existing .plane-launcher.toml", async () => {
@@ -179,7 +172,6 @@ describe("writeMappingConfig", () => {
 
     const result = await writeMappingConfig(
       "new-workspace",
-      undefined,
       undefined,
       testDir,
     );

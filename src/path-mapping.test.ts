@@ -88,17 +88,12 @@ describe("loadMappingConfig", () => {
     const configPath = join(dir, ".plane-launcher.toml");
     writeFileSync(
       configPath,
-      [
-        'workspace_slug = "my-workspace"',
-        'default_project_id = "proj-123"',
-        'api_key = "secret-key"',
-      ].join("\n"),
+      ['workspace_slug = "my-workspace"', 'api_key = "secret-key"'].join("\n"),
     );
 
     const result = await loadMappingConfig(configPath);
 
     expect(result.workspaceSlug).toBe("my-workspace");
-    expect(result.defaultProjectId).toBe("proj-123");
     expect(result.apiKey).toBe("secret-key");
   });
 
@@ -110,14 +105,13 @@ describe("loadMappingConfig", () => {
     const result = await loadMappingConfig(configPath);
 
     expect(result.workspaceSlug).toBe("minimal");
-    expect(result.defaultProjectId).toBeUndefined();
     expect(result.apiKey).toBeUndefined();
   });
 
   it("throws when workspace_slug is missing", async () => {
     const dir = makeTempDir();
     const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, 'default_project_id = "proj-123"');
+    writeFileSync(configPath, 'api_key = "some-key"');
 
     await expect(loadMappingConfig(configPath)).rejects.toThrow(
       "Missing required field 'workspace_slug'",
@@ -214,12 +208,10 @@ describe("generateMappingConfig", () => {
   it("generates config with all fields", () => {
     const result = generateMappingConfig({
       workspaceSlug: "my-ws",
-      defaultProjectId: "proj-abc",
       apiKey: "key-xyz",
     });
 
     expect(result).toContain('workspace_slug = "my-ws"');
-    expect(result).toContain('default_project_id = "proj-abc"');
     expect(result).toContain('api_key = "key-xyz"');
     expect(result).toContain("# Plane Launcher workspace mapping");
   });
@@ -230,14 +222,13 @@ describe("generateMappingConfig", () => {
     });
 
     expect(result).toContain('workspace_slug = "minimal-ws"');
-    expect(result).not.toContain("default_project_id");
     expect(result).not.toContain("api_key");
   });
 
   it("generates valid TOML that can be parsed", async () => {
     const generated = generateMappingConfig({
       workspaceSlug: "roundtrip",
-      defaultProjectId: "proj-rt",
+      apiKey: "key-rt",
     });
 
     // Write and read back
@@ -248,7 +239,7 @@ describe("generateMappingConfig", () => {
     const parsed = await loadMappingConfig(configPath);
 
     expect(parsed.workspaceSlug).toBe("roundtrip");
-    expect(parsed.defaultProjectId).toBe("proj-rt");
+    expect(parsed.apiKey).toBe("key-rt");
   });
 
   it("escapes double quotes in values", async () => {
