@@ -1,20 +1,34 @@
 /**
  * Simple interactive prompts for CLI.
  * Uses Node.js readline for terminal input.
+ *
+ * IMPORTANT: The readline interface is lazily initialized to avoid
+ * consuming stdin when running in MCP server mode (stdio passthrough).
  */
 
-import { createInterface } from "node:readline";
+import { type Interface, createInterface } from "node:readline";
 
 import { info } from "./logger.js";
 
-const rl = createInterface({
-  input: process.stdin,
-  output: process.stdout,
-});
+let rl: Interface | null = null;
+
+/**
+ * Get or create the readline interface.
+ * Lazily initialized to avoid consuming stdin in MCP mode.
+ */
+function getReadline(): Interface {
+  if (!rl) {
+    rl = createInterface({
+      input: process.stdin,
+      output: process.stdout,
+    });
+  }
+  return rl;
+}
 
 function question(prompt: string): Promise<string> {
   return new Promise((resolve) => {
-    rl.question(prompt, (answer) => {
+    getReadline().question(prompt, (answer) => {
       resolve(answer.trim());
     });
   });
@@ -72,5 +86,8 @@ export async function confirmPrompt(message: string): Promise<boolean> {
  * Call this when done with prompts.
  */
 export function closePrompts(): void {
-  rl.close();
+  if (rl) {
+    rl.close();
+    rl = null;
+  }
 }
