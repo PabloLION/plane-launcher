@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
-import { error, info } from "./logger.js";
+import { debug, info } from "./logger.js";
 
 export interface McpLaunchOptions {
   command?: string;
@@ -14,6 +14,10 @@ export async function launchMcpServer(
 ): Promise<void> {
   const command = options.command ?? "npx";
   const args = options.args ?? ["-y", "@makeplane/plane-mcp-server"];
+
+  debug(`Spawning MCP server: ${command} ${args.join(" ")}`);
+  debug(`MCP env vars: ${JSON.stringify(options.env ?? {})}`);
+
   const child = spawn(command, args, {
     stdio: "inherit",
     env: {
@@ -21,6 +25,8 @@ export async function launchMcpServer(
       ...options.env,
     },
   });
+
+  debug(`MCP server spawned with PID: ${child.pid}`);
 
   const forward = (signal: NodeJS.Signals) => {
     if (!child.killed) {

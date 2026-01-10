@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { error, info, warn } from "./logger.js";
+import { debug, error, info, warn } from "./logger.js";
 import type {
   LaunchResult,
   PlaneStatus,
@@ -202,6 +202,11 @@ async function waitForHealth(
 export async function ensurePlaneContainers(
   config: ResolvedLauncherConfig,
 ): Promise<LaunchResult> {
+  debug("ensurePlaneContainers() called");
+  debug(`Container name: ${config.containerName}`);
+  debug(`Readiness URL: ${config.readinessUrl}`);
+  debug(`Timeout: ${config.readinessTimeoutMs}ms`);
+
   if (config.skipHealthCheck) {
     info("Skipping health checks and Docker management per config.");
     return { startedPlane: false, reusedPlane: false };
@@ -209,12 +214,16 @@ export async function ensurePlaneContainers(
 
   const containerName = getContainerName(config);
   const running = await isContainerRunning(containerName);
+  debug(`Container running: ${running}`);
+
   if (running) {
     try {
+      debug("Container running, checking health...");
       await waitForHealth(config.readinessUrl, config.readinessTimeoutMs);
       info("Plane is already running and healthy; reusing.");
       return { startedPlane: false, reusedPlane: true };
     } catch (err) {
+      debug(`Health check failed: ${err}`);
       if (config.skipStart) {
         throw new Error(
           `Plane not healthy and skip_start=true; aborting. ${String(err)}`,

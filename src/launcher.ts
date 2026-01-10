@@ -7,7 +7,7 @@ import { writeConfigs } from "./config-writer.js";
 import { buildDefaultConfig, resolveConfig } from "./config.js";
 import { ensurePlaneContainers } from "./docker.js";
 import { writeStructuredError } from "./errors.js";
-import { error, info } from "./logger.js";
+import { debug, debugJson, error, info } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
 import { listProjects } from "./plane-api.js";
 import {
@@ -216,6 +216,15 @@ async function runLink(config: ResolvedLauncherConfig): Promise<void> {
 }
 
 async function runMcpServer(config: ResolvedLauncherConfig): Promise<void> {
+  debug("runMcpServer() called");
+  debugJson("MCP server config", {
+    apiKey: config.apiKey ? `${config.apiKey.slice(0, 8)}...` : undefined,
+    workspaceSlug: config.workspaceSlug,
+    backendUrl: config.backendUrl,
+    frontendUrl: config.frontendUrl,
+    mcpPort: config.mcpPort,
+  });
+
   // Validate credentials before spawning MCP server
   if (!config.apiKey?.trim() || !config.workspaceSlug?.trim()) {
     error("Plane MCP not configured.");
@@ -229,7 +238,10 @@ async function runMcpServer(config: ResolvedLauncherConfig): Promise<void> {
     return;
   }
 
+  debug("Credentials validated, ensuring Plane containers...");
   const launchResult = await ensurePlaneContainers(config);
+  debugJson("Container launch result", launchResult);
+
   if (launchResult.startedPlane) {
     info("Started Plane containers.");
   } else if (launchResult.reusedPlane) {
@@ -238,16 +250,26 @@ async function runMcpServer(config: ResolvedLauncherConfig): Promise<void> {
     info("Plane containers not running; awaiting readiness checks.");
   }
 
+  debug("Launching MCP server...");
+  debugJson("MCP env vars", config.mcpEnv);
   await launchMcpServer({
     env: config.mcpEnv,
   });
 }
 
 export async function main(argv?: string[]): Promise<void> {
+  debug("main() starting");
+  debug(`argv: ${JSON.stringify(argv ?? process.argv)}`);
+  debug(`cwd: ${process.cwd()}`);
+
   let config: ResolvedLauncherConfig | undefined;
   try {
     const { command, config: cliArgs } = parseCliArgs(argv);
+    debug(`Parsed command: ${command ?? "mcp-server (default)"}`);
+    debugJson("CLI args", cliArgs);
+
     config = await resolveConfig(cliArgs);
+    debug("Config resolved successfully");
     info(`Using configuration file: ${config.configPath}`);
 
     if (command === "setup") {
