@@ -1,14 +1,13 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { info, warn } from "./logger.js";
 import { generateMappingConfig, getMappingConfigPath } from "./path-mapping.js";
+import { getConfigPath } from "./platform-paths.js";
 import type { OnboardingCredentials } from "./setup.js";
 
-const CONFIG_HOME = join(homedir(), ".mcp-plane-local");
-const CONFIG_TOML_PATH = join(CONFIG_HOME, "config.toml");
+const CONFIG_TOML_PATH = getConfigPath();
 
 export interface ConfigWriteResult {
   mcpJsonPath: string;
@@ -89,7 +88,7 @@ export async function updateConfigToml(
   credentials: OnboardingCredentials,
   cwd: string = process.cwd(),
 ): Promise<string> {
-  await mkdir(CONFIG_HOME, { recursive: true });
+  await mkdir(dirname(CONFIG_TOML_PATH), { recursive: true });
 
   const content = generateConfigTomlContent(credentials, cwd);
   await writeFile(CONFIG_TOML_PATH, content, "utf8");

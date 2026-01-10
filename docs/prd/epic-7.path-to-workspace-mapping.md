@@ -38,7 +38,7 @@ directory, eliminating the need to manually specify `--workspace` and
 | 7.1   | Core Path-to-Workspace Mapping | High     | DEV-1  | Done     |
 | 7.2   | Multi-Workspace Routing        | N/A      | DEV-3  | Non-goal |
 | 7.3   | Per-Directory Setup Workflow   | Medium   | DEV-20 | Done     |
-| 7.4   | Platform-Specific Config Paths | Low      | DEV-21 | Planned  |
+| 7.4   | Platform-Specific Config Paths | Low      | DEV-21 | Done     |
 
 ### Story Summaries
 
