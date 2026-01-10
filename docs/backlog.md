@@ -43,17 +43,11 @@ See Epic 7 Story 7.2 for details.
 
 ## Recently Completed
 
-### DEV-32: Consolidate config files
-
-**Context:** Eliminated `.plane-launcher.toml` entirely. Credentials are now
-read from `.mcp.json` (`mcpServers.plane-local.env`), which is already required
-for Claude/Cursor integration. Single source of truth for per-directory config.
-
 ### DEV-29: Remove credential duplication from global config
 
 **Context:** Global config now only stores launcher settings (ports, timeouts,
-Docker options). Credentials are stored solely in per-directory `.mcp.json`
-files.
+Docker options). Credentials are stored solely in per-directory
+`.plane-launcher.toml` files.
 
 ### DEV-30: default_project_id is collected but unused
 

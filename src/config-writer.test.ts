@@ -22,7 +22,12 @@ vi.mock("./logger.js", () => ({
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
-import { validateApiKey, writeConfigs, writeMcpJson } from "./config-writer.js";
+import {
+  validateApiKey,
+  writeConfigs,
+  writeMappingConfig,
+  writeMcpJson,
+} from "./config-writer.js";
 import type { OnboardingCredentials } from "./setup.js";
 
 describe("writeMcpJson", () => {
@@ -84,6 +89,66 @@ describe("writeMcpJson", () => {
       "utf8",
     );
     expect(JSON.parse(backupContent)).toEqual({ existing: true });
+  });
+});
+
+describe("writeMappingConfig", () => {
+  let testDir: string;
+
+  beforeEach(async () => {
+    testDir = join(tmpdir(), `mapping-config-test-${Date.now()}`);
+    await mkdir(testDir, { recursive: true });
+  });
+
+  afterEach(async () => {
+    if (existsSync(testDir)) {
+      await rm(testDir, { recursive: true });
+    }
+  });
+
+  it("writes .plane-launcher.toml with workspace slug", async () => {
+    const result = await writeMappingConfig("my-workspace", undefined, testDir);
+
+    expect(result.path).toBe(join(testDir, ".plane-launcher.toml"));
+    expect(result.backedUp).toBe(false);
+
+    const content = await readFile(result.path, "utf8");
+    expect(content).toContain('workspace_slug = "my-workspace"');
+  });
+
+  it("writes .plane-launcher.toml with all fields", async () => {
+    const result = await writeMappingConfig(
+      "my-workspace",
+      "api-key-123",
+      testDir,
+    );
+
+    const content = await readFile(result.path, "utf8");
+    expect(content).toContain('workspace_slug = "my-workspace"');
+    expect(content).toContain('api_key = "api-key-123"');
+  });
+
+  it("backs up existing .plane-launcher.toml", async () => {
+    // Create existing file
+    await writeFile(
+      join(testDir, ".plane-launcher.toml"),
+      'workspace_slug = "old"',
+    );
+
+    const result = await writeMappingConfig(
+      "new-workspace",
+      undefined,
+      testDir,
+    );
+
+    expect(result.backedUp).toBe(true);
+    expect(existsSync(join(testDir, ".plane-launcher.toml.backup"))).toBe(true);
+
+    const backupContent = await readFile(
+      join(testDir, ".plane-launcher.toml.backup"),
+      "utf8",
+    );
+    expect(backupContent).toContain('workspace_slug = "old"');
   });
 });
 
@@ -152,7 +217,7 @@ describe("writeConfigs", () => {
     }
   });
 
-  it("writes .mcp.json when API validation succeeds", async () => {
+  it("writes all config files when API validation succeeds", async () => {
     mockFetch.mockResolvedValue({ ok: true });
 
     const result = await writeConfigs(
@@ -163,10 +228,15 @@ describe("writeConfigs", () => {
     );
 
     expect(result.mcpJsonPath).toBe(join(testDir, ".mcp.json"));
+    expect(result.mappingConfigPath).toBe(
+      join(testDir, ".plane-launcher.toml"),
+    );
     expect(result.backedUpMcpJson).toBe(false);
+    expect(result.backedUpMappingConfig).toBe(false);
 
-    // Verify file was written
+    // Verify files were written
     expect(existsSync(result.mcpJsonPath)).toBe(true);
+    expect(existsSync(result.mappingConfigPath)).toBe(true);
 
     // Verify info messages were logged
     expect(mockInfo).toHaveBeenCalledWith("Writing configuration files...");
@@ -174,7 +244,7 @@ describe("writeConfigs", () => {
     expect(mockInfo).toHaveBeenCalledWith("Next steps:");
   });
 
-  it("writes config with warning when API validation fails", async () => {
+  it("writes config files with warning when API validation fails", async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 401 });
 
     const result = await writeConfigs(
@@ -184,7 +254,7 @@ describe("writeConfigs", () => {
       testDir,
     );
 
-    // Config file should still be written
+    // Config files should still be written
     expect(result.mcpJsonPath).toBe(join(testDir, ".mcp.json"));
     expect(existsSync(result.mcpJsonPath)).toBe(true);
 
@@ -240,10 +310,10 @@ describe("writeConfigs", () => {
     );
 
     expect(mockWarn).toHaveBeenCalledWith(
-      "\nSecurity note: .mcp.json contains your API key.",
+      "\nSecurity note: .mcp.json and .plane-launcher.toml contain your API key.",
     );
     expect(mockWarn).toHaveBeenCalledWith(
-      "Add this file to .gitignore to avoid committing credentials:",
+      "Add these files to .gitignore to avoid committing credentials:",
     );
   });
 });

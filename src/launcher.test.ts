@@ -23,16 +23,9 @@ import { getErrorDir } from "./platform-paths.js";
 const execMock = vi.hoisted(() => vi.fn());
 const spawnMock = vi.hoisted(() => vi.fn());
 const onceMock = vi.hoisted(() => vi.fn());
-const resolveWorkspaceMock = vi.hoisted(() => vi.fn());
 
 vi.mock("node:child_process", () => ({ execFile: execMock, spawn: spawnMock }));
 vi.mock("node:events", () => ({ once: onceMock }));
-vi.mock("./path-mapping.js", () => ({
-  resolveWorkspaceFromPath: resolveWorkspaceMock,
-  findMcpConfig: vi.fn(),
-  loadMcpConfig: vi.fn(),
-  getMcpConfigPath: vi.fn(),
-}));
 
 const homeBackup = process.env.HOME;
 const tempDirs: string[] = [];
@@ -49,8 +42,6 @@ describe("launcher error integration", () => {
     vi.resetModules();
     vi.unstubAllGlobals();
     execMock.mockReset();
-    resolveWorkspaceMock.mockReset();
-    resolveWorkspaceMock.mockResolvedValue(null);
     process.exitCode = undefined;
   });
 
@@ -149,8 +140,6 @@ describe("launcher success paths", () => {
     execMock.mockReset();
     spawnMock.mockReset();
     onceMock.mockReset();
-    resolveWorkspaceMock.mockReset();
-    resolveWorkspaceMock.mockResolvedValue(null);
     process.exitCode = undefined;
   });
 
@@ -268,8 +257,6 @@ describe("launcher credential validation", () => {
     execMock.mockReset();
     spawnMock.mockReset();
     onceMock.mockReset();
-    resolveWorkspaceMock.mockReset();
-    resolveWorkspaceMock.mockResolvedValue(null);
     process.exitCode = undefined;
   });
 
@@ -348,8 +335,6 @@ describe("launcher error write failure", () => {
     vi.resetModules();
     vi.unstubAllGlobals();
     execMock.mockReset();
-    resolveWorkspaceMock.mockReset();
-    resolveWorkspaceMock.mockResolvedValue(null);
     process.exitCode = undefined;
   });
 
