@@ -269,6 +269,150 @@ describe("profile resolution", () => {
   });
 });
 
+describe("path-based workspace resolution", () => {
+  it("resolves workspace from .mcp.json when no CLI credentials provided", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(tomlPath, "backend_port = 9000\n");
+
+    // Create .mcp.json with credentials in the temp directory
+    const mcpJsonPath = join(tmp, ".mcp.json");
+    const mcpConfig = {
+      mcpServers: {
+        "plane-local": {
+          command: "npx",
+          args: ["mcp-plane-local"],
+          env: {
+            PLANE_WORKSPACE_SLUG: "path-workspace",
+            PLANE_API_KEY: "path-api-key",
+          },
+        },
+      },
+    };
+    writeFileSync(mcpJsonPath, JSON.stringify(mcpConfig));
+
+    // Mock process.cwd to return the temp directory
+    const originalCwd = process.cwd;
+    process.cwd = () => tmp;
+
+    try {
+      const result = await resolveConfig({ configPath: tomlPath });
+
+      expect(result.workspaceSlug).toBe("path-workspace");
+      expect(result.apiKey).toBe("path-api-key");
+    } finally {
+      process.cwd = originalCwd;
+    }
+  });
+
+  it("CLI credentials override .mcp.json credentials", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(tomlPath, "backend_port = 9000\n");
+
+    // Create .mcp.json with credentials
+    const mcpJsonPath = join(tmp, ".mcp.json");
+    const mcpConfig = {
+      mcpServers: {
+        "plane-local": {
+          env: {
+            PLANE_WORKSPACE_SLUG: "path-workspace",
+            PLANE_API_KEY: "path-api-key",
+          },
+        },
+      },
+    };
+    writeFileSync(mcpJsonPath, JSON.stringify(mcpConfig));
+
+    const originalCwd = process.cwd;
+    process.cwd = () => tmp;
+
+    try {
+      const result = await resolveConfig({
+        configPath: tomlPath,
+        workspaceSlug: "cli-workspace",
+        apiKey: "cli-api-key",
+      });
+
+      expect(result.workspaceSlug).toBe("cli-workspace");
+      expect(result.apiKey).toBe("cli-api-key");
+    } finally {
+      process.cwd = originalCwd;
+    }
+  });
+
+  it("continues gracefully when .mcp.json is malformed", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(tomlPath, "backend_port = 9000\n");
+
+    // Create malformed .mcp.json (missing required fields)
+    const mcpJsonPath = join(tmp, ".mcp.json");
+    writeFileSync(mcpJsonPath, '{"invalid": true}');
+
+    const originalCwd = process.cwd;
+    process.cwd = () => tmp;
+
+    try {
+      // Should not throw - logs warning and continues
+      const result = await resolveConfig({
+        configPath: tomlPath,
+        workspaceSlug: "fallback-ws",
+        apiKey: "fallback-key",
+      });
+
+      // CLI credentials should still work
+      expect(result.workspaceSlug).toBe("fallback-ws");
+      expect(result.apiKey).toBe("fallback-key");
+    } finally {
+      process.cwd = originalCwd;
+    }
+  });
+
+  it("profile credentials skip .mcp.json lookup", async () => {
+    const tmp = makeTempDir();
+    const tomlPath = join(tmp, "config.toml");
+    writeFileSync(
+      tomlPath,
+      [
+        "[profile.test]",
+        'workspace_slug = "profile-ws"',
+        'api_key = "profile-key"',
+      ].join("\n"),
+    );
+
+    // Create .mcp.json that should be skipped
+    const mcpJsonPath = join(tmp, ".mcp.json");
+    const mcpConfig = {
+      mcpServers: {
+        "plane-local": {
+          env: {
+            PLANE_WORKSPACE_SLUG: "path-workspace",
+            PLANE_API_KEY: "path-api-key",
+          },
+        },
+      },
+    };
+    writeFileSync(mcpJsonPath, JSON.stringify(mcpConfig));
+
+    const originalCwd = process.cwd;
+    process.cwd = () => tmp;
+
+    try {
+      const result = await resolveConfig({
+        configPath: tomlPath,
+        profile: "test",
+      });
+
+      // Profile credentials should be used, not path credentials
+      expect(result.workspaceSlug).toBe("profile-ws");
+      expect(result.apiKey).toBe("profile-key");
+    } finally {
+      process.cwd = originalCwd;
+    }
+  });
+});
+
 afterAll(() => {
   for (const dir of tempDirs) {
     rmSync(dir, { recursive: true, force: true });

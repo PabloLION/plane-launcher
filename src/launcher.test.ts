@@ -251,6 +251,8 @@ describe("launcher success paths", () => {
 });
 
 describe("launcher credential validation", () => {
+  let originalCwd: typeof process.cwd;
+
   beforeEach(() => {
     vi.resetModules();
     vi.unstubAllGlobals();
@@ -258,14 +260,18 @@ describe("launcher credential validation", () => {
     spawnMock.mockReset();
     onceMock.mockReset();
     process.exitCode = undefined;
+    originalCwd = process.cwd;
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    process.cwd = originalCwd;
   });
 
   it("errors when run command has no credentials", async () => {
     const home = makeHome();
+    // Mock cwd to temp dir (no .mcp.json) to prevent path resolution
+    process.cwd = () => home;
 
     const { main } = await import("./launcher.js");
     await main(["node", "launcher.js"]);
@@ -279,6 +285,7 @@ describe("launcher credential validation", () => {
 
   it("errors when run command has only api-key", async () => {
     const home = makeHome();
+    process.cwd = () => home;
 
     const { main } = await import("./launcher.js");
     await main(["node", "launcher.js", "--api-key", "test-key"]);
@@ -291,6 +298,7 @@ describe("launcher credential validation", () => {
 
   it("errors when run command has only workspace-slug", async () => {
     const home = makeHome();
+    process.cwd = () => home;
 
     const { main } = await import("./launcher.js");
     await main(["node", "launcher.js", "--workspace-slug", "test-workspace"]);
@@ -303,6 +311,7 @@ describe("launcher credential validation", () => {
 
   it("errors when setup command has only api-key", async () => {
     const home = makeHome();
+    process.cwd = () => home;
 
     const { main } = await import("./launcher.js");
     await main(["node", "launcher.js", "setup", "--api-key", "test-key"]);
@@ -314,6 +323,7 @@ describe("launcher credential validation", () => {
 
   it("errors when setup command has only workspace-slug", async () => {
     const home = makeHome();
+    process.cwd = () => home;
 
     const { main } = await import("./launcher.js");
     await main([

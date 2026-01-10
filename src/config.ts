@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { parse as parseToml } from "toml";
 
-import { info } from "./logger.js";
+import { info, warn } from "./logger.js";
 import { resolveWorkspaceFromPath } from "./path-mapping.js";
 import { getConfigPath, getErrorDir } from "./platform-paths.js";
 import type {
@@ -341,18 +341,6 @@ export async function resolveConfig(
   const { config: fileConfig, profiles } = await readTomlConfig(configPath);
   const envConfig = readEnvConfig();
 
-  // Resolve workspace from per-directory config (if no CLI/env override)
-  let pathConfig: PartialConfig = {};
-  if (!cliOverrides.workspaceSlug && !envConfig.workspaceSlug) {
-    const pathResolution = await resolveWorkspaceFromPath();
-    if (pathResolution) {
-      pathConfig = {
-        workspaceSlug: pathResolution.workspaceSlug,
-        apiKey: pathResolution.apiKey,
-      };
-    }
-  }
-
   // Determine selected profile: CLI > env > file config
   const profileName =
     cliOverrides.profile ?? envConfig.profile ?? fileConfig.profile;
@@ -366,12 +354,37 @@ export async function resolveConfig(
     profileOverrides = profiles[profileName];
   }
 
-  // Merge in precedence order: defaults → file → profile → pathConfig → env → CLI
+  // Resolve workspace from per-directory config as fallback
+  // Skip if CLI/env/profile already provides credentials
+  let pathConfig: PartialConfig = {};
+  const hasCredentials =
+    cliOverrides.workspaceSlug ||
+    envConfig.workspaceSlug ||
+    profileOverrides.workspaceSlug;
+  if (!hasCredentials) {
+    try {
+      const pathResolution = await resolveWorkspaceFromPath();
+      if (pathResolution) {
+        pathConfig = {
+          workspaceSlug: pathResolution.workspaceSlug,
+          apiKey: pathResolution.apiKey,
+        };
+      }
+    } catch (err) {
+      // Log and continue - path config is a fallback, not required
+      const message = err instanceof Error ? err.message : String(err);
+      warn(
+        `Failed to resolve workspace from path (continuing without): ${message}`,
+      );
+    }
+  }
+
+  // Merge in precedence order: defaults → file → pathConfig → profile → env → CLI
   const merged: PartialConfig = {
     ...defaults,
     ...fileConfig,
-    ...profileOverrides,
     ...pathConfig,
+    ...profileOverrides,
     ...envConfig,
     ...cliOverrides,
   };
