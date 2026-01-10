@@ -3,6 +3,9 @@
 Future enhancements and improvements for plane-launcher. Items are categorized
 by priority.
 
+> **Note**: Most issues are now tracked in Plane (DEV project). This file
+> contains items that are blocked or require external changes.
+
 ## In Progress
 
 ### Path-to-Project Mapping
@@ -49,141 +52,7 @@ directory:
 
 ---
 
-## High Priority
-
-### Remove Credential Duplication from Global Config
-
-**Context:** The global `config.toml` stores `workspace_slug` and `api_key`, which
-duplicates the per-directory `.plane-launcher.toml`. This causes confusion about
-which file is authoritative and risks overwriting user settings on re-setup.
-
-**Enhancement:**
-
-1. Global `config.toml` should only store launcher settings (ports, timeouts,
-   Docker options)
-2. Per-directory `.plane-launcher.toml` stores workspace credentials
-3. Don't overwrite existing global config during setup - preserve user settings
-4. Remove `workspace_slug` and `api_key` from global config generation
-
-**Status:** Ready for implementation
-
----
-
-### `default_project_id` - Collected but Unused
-
-**Context:** During setup, we prompt users to select a default project and store
-it in `.plane-launcher.toml`. However, this value is never read back or passed to
-the MCP server - it's collected but unused.
-
-**Open questions:**
-
-1. Why do we need a default project ID?
-2. What MCP tools would use it? (create_issue without specifying project?)
-3. Does the upstream `@makeplane/plane-mcp-server` support this env var?
-4. Should we remove the prompt if we don't use it?
-
-**Possible enhancement (if needed):**
-
-1. Read `default_project_id` from `.plane-launcher.toml` at startup
-2. Pass it as `PLANE_DEFAULT_PROJECT_ID` env var to the MCP server
-3. Update `.mcp.json` generation to include the default project ID
-
-**Status:** Research needed - clarify use case before implementation
-
----
-
-### MCP Connection Debug Logging
-
-**Context:** When `/mcp` reconnect fails in Claude Code, users see only "Failed
-to reconnect to plane-local" with no diagnostic information. Even in debug mode,
-no additional details are shown.
-
-**Enhancement:**
-
-1. Add `--debug` or `--verbose` flag to launcher for detailed logging
-2. Log MCP server spawn attempts, stderr, and exit codes
-3. Write connection failures to error log file (like other errors)
-4. Consider adding a `plane-launcher diagnose` command that checks:
-   - Docker status
-   - Plane health
-   - Config file validity
-   - API key validation
-
-**Status:** Ready for implementation
-
----
-
-### Workspace Migration on Folder Move
-
-**Context:** Workspace slug is generated from folder name + 4-char path hash
-(e.g., `myapp-f8a2`). If user moves the project folder, the hash changes and the
-workspace mapping breaks.
-
-**Enhancement:** Detect folder path changes and offer migration:
-
-1. Store original folder path in config alongside workspace slug.
-2. On startup, compare current path hash with stored path.
-3. If mismatch detected, prompt user:
-   - Option A: Update workspace slug to new hash (creates new workspace)
-   - Option B: Keep existing workspace (update stored path)
-   - Option C: Migrate issues from old workspace to new (if both exist)
-4. Add `plane-launcher migrate` command for manual migration.
-
-**Status:** Ready for design
-
-## Medium Priority
-
-### Consolidate Config Files (`.plane-launcher.toml` vs `.mcp.json`)
-
-**Context:** Per-directory configuration is split across two files:
-
-- `.mcp.json` - Read by Claude/Cursor to launch MCP server (contains API key,
-  workspace slug in env vars)
-- `.plane-launcher.toml` - Read by our launcher for path-to-workspace mapping
-  (contains same credentials plus `default_project_id`)
-
-This creates redundancy and confusion about which file to edit.
-
-**Enhancement:** Consider consolidating:
-
-1. Option A: Read credentials from `.mcp.json` env vars, eliminate
-   `.plane-launcher.toml`
-2. Option B: Keep `.plane-launcher.toml` for extra fields only
-   (`default_project_id`), read credentials from `.mcp.json`
-3. Option C: Use `.mcp.json` with custom fields for our launcher-specific config
-
-**Open questions:**
-
-- Does `.mcp.json` spec allow custom fields?
-- Can we support parent-directory lookup with `.mcp.json`?
-
-**Status:** Research needed
-
----
-
-### Multi-Account Support
-
-**Context:** Currently all users share the same agent account (`agent@plane.local`).
-This causes issues when multiple agents or users work with the same Plane instance.
-
-**Enhancement:** Support different account types with appropriate visibility:
-
-1. **Admin account**: Can see and manage all workspaces
-2. **User account**: Can see all workspaces they have access to
-3. **Agent accounts**: Each agent sees only its assigned workspace
-4. Different agents should use unique names to avoid registration conflicts
-   (e.g., `agent-project-a@plane.local`, `agent-project-b@plane.local`)
-
-**Implementation:**
-
-1. Add `--agent-name` flag to setup command
-2. Generate unique agent email from workspace slug
-3. Store agent identity in per-directory config
-4. Document account hierarchy and permissions
-
-**Status:** Ready for design
-
----
+## Blocked
 
 ### HTTP Transport Support for MCP
 
@@ -209,8 +78,6 @@ transport support, update the launcher to:
 
 ---
 
-## Low Priority
-
 ### CLI-Only Onboarding Fallback (DEV-8)
 
 **Context:** Story 6.3 was planned for headless environments where browser
@@ -224,21 +91,21 @@ doesn't provide. Browser automation is mandatory for initial setup.
 
 ---
 
+## Non-Goals
+
 ### Multi-Workspace Routing
 
 **Context:** The current implementation connects to a single Plane workspace at
 a time via `PLANE_WORKSPACE_SLUG`. Users with multiple workspaces must use
 profiles to switch.
 
-**Enhancement:** ~~Investigate if the MCP server could support dynamic workspace
-routing within a single session, allowing AI agents to work across workspaces
-without restarting.~~
-
 **Status:** Non-goal - MCP protocol doesn't transmit client working directory;
 would require upstream changes to Plane MCP server or complex proxy layer.
 See Epic 7 Story 7.2 for details.
 
 ---
+
+## Low Priority
 
 ### Container Cleanup on Failed Start
 
@@ -257,7 +124,11 @@ may be left in a partially running state.
 
 ## Completed
 
-_Items move here when implemented._
+- **DEV-29**: Remove credential duplication from global config → Moved to Plane
+- **DEV-30**: default_project_id is collected but unused → Moved to Plane
+- **DEV-31**: Workspace migration on folder move → Moved to Plane
+- **DEV-32**: Consolidate config files → Moved to Plane
+- **DEV-33**: Multi-account support → Moved to Plane
 
 ---
 
