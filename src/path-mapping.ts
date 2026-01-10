@@ -2,30 +2,22 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { parse as parseToml } from "toml";
-
 import { info, warn } from "./logger.js";
 
 /** Config file name for per-directory mapping */
-const MAPPING_CONFIG_NAME = ".plane-launcher.toml";
+const MCP_CONFIG_NAME = ".mcp.json";
 
 /** Maximum directory levels to traverse upward */
 const MAX_TRAVERSAL_DEPTH = 50;
 
 /**
  * Per-directory workspace mapping configuration.
- * Stored in .plane-launcher.toml in project root.
+ * Extracted from .mcp.json env vars.
  */
 export interface WorkspaceMapping {
   workspaceSlug: string;
   apiKey?: string;
 }
-
-/** TOML key mapping for workspace config */
-const MAPPING_KEY_MAP: Record<string, keyof WorkspaceMapping> = {
-  workspace_slug: "workspaceSlug",
-  api_key: "apiKey",
-};
 
 /**
  * Result of workspace resolution.
@@ -33,24 +25,24 @@ const MAPPING_KEY_MAP: Record<string, keyof WorkspaceMapping> = {
 export interface WorkspaceResolution {
   /** Resolved workspace slug */
   workspaceSlug: string;
-  /** API key (if stored in mapping file) */
+  /** API key (if stored in config file) */
   apiKey?: string;
   /** Path to the config file that was used */
   configPath: string;
 }
 
 /**
- * Find the nearest .plane-launcher.toml by walking up the directory tree.
+ * Find the nearest .mcp.json by walking up the directory tree.
  *
  * @param startDir - Directory to start searching from
  * @returns Path to config file, or null if not found
  */
-export function findMappingConfig(startDir: string): string | null {
+export function findMcpConfig(startDir: string): string | null {
   let currentDir = startDir;
   let depth = 0;
 
   while (depth < MAX_TRAVERSAL_DEPTH) {
-    const configPath = join(currentDir, MAPPING_CONFIG_NAME);
+    const configPath = join(currentDir, MCP_CONFIG_NAME);
 
     if (existsSync(configPath)) {
       return configPath;
@@ -68,49 +60,51 @@ export function findMappingConfig(startDir: string): string | null {
   }
 
   warn(
-    `Exceeded max traversal depth (${MAX_TRAVERSAL_DEPTH}) searching for ${MAPPING_CONFIG_NAME}`,
+    `Exceeded max traversal depth (${MAX_TRAVERSAL_DEPTH}) searching for ${MCP_CONFIG_NAME}`,
   );
   return null;
 }
 
 /**
- * Load and parse a workspace mapping config file.
+ * Load and parse workspace credentials from .mcp.json file.
  *
- * @param configPath - Path to the .plane-launcher.toml file
+ * @param configPath - Path to the .mcp.json file
  * @returns Parsed workspace mapping
  * @throws Error if file is invalid or missing required fields
  */
-export async function loadMappingConfig(
+export async function loadMcpConfig(
   configPath: string,
 ): Promise<WorkspaceMapping> {
   const content = await readFile(configPath, "utf8");
-  const parsed = parseToml(content);
+  const parsed = JSON.parse(content);
 
   if (typeof parsed !== "object" || parsed === null) {
-    throw new Error(`Invalid TOML structure in ${configPath}`);
+    throw new Error(`Invalid JSON structure in ${configPath}`);
   }
 
-  const raw = parsed as Record<string, unknown>;
-  const result: Partial<WorkspaceMapping> = {};
+  // Extract from mcpServers.plane-local.env
+  const planeLocalEnv = parsed?.mcpServers?.["plane-local"]?.env;
 
-  for (const [key, value] of Object.entries(raw)) {
-    const mappedKey = MAPPING_KEY_MAP[key];
-    if (mappedKey && typeof value === "string") {
-      result[mappedKey] = value;
-    }
+  if (!planeLocalEnv || typeof planeLocalEnv !== "object") {
+    throw new Error(`Missing mcpServers.plane-local.env in ${configPath}`);
   }
 
-  // Validate required fields
-  if (!result.workspaceSlug) {
-    throw new Error(`Missing required field 'workspace_slug' in ${configPath}`);
+  const workspaceSlug = planeLocalEnv.PLANE_WORKSPACE_SLUG;
+  const apiKey = planeLocalEnv.PLANE_API_KEY;
+
+  if (!workspaceSlug || typeof workspaceSlug !== "string") {
+    throw new Error(`Missing PLANE_WORKSPACE_SLUG in ${configPath}`);
   }
 
-  return result as WorkspaceMapping;
+  return {
+    workspaceSlug,
+    apiKey: typeof apiKey === "string" ? apiKey : undefined,
+  };
 }
 
 /**
  * Resolve workspace configuration from the current working directory.
- * Walks up the directory tree to find the nearest .plane-launcher.toml.
+ * Walks up the directory tree to find the nearest .mcp.json.
  *
  * @param cwd - Current working directory (defaults to process.cwd())
  * @returns Resolved workspace info, or null if no config found
@@ -118,14 +112,14 @@ export async function loadMappingConfig(
 export async function resolveWorkspaceFromPath(
   cwd: string = process.cwd(),
 ): Promise<WorkspaceResolution | null> {
-  const configPath = findMappingConfig(cwd);
+  const configPath = findMcpConfig(cwd);
 
   if (!configPath) {
     return null;
   }
 
   try {
-    const mapping = await loadMappingConfig(configPath);
+    const mapping = await loadMcpConfig(configPath);
 
     info(`Resolved workspace "${mapping.workspaceSlug}" from ${configPath}`);
 
@@ -145,38 +139,8 @@ export async function resolveWorkspaceFromPath(
  * Used by setup command to know where to write the config.
  *
  * @param dir - Directory path
- * @returns Full path to .plane-launcher.toml
+ * @returns Full path to .mcp.json
  */
-export function getMappingConfigPath(dir: string): string {
-  return join(dir, MAPPING_CONFIG_NAME);
-}
-
-/**
- * Escape a string value for TOML.
- * Escapes backslashes and double quotes.
- */
-function escapeTomlValue(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
-
-/**
- * Generate TOML content for a workspace mapping config.
- *
- * @param mapping - Workspace mapping to serialize
- * @returns TOML string
- */
-export function generateMappingConfig(mapping: WorkspaceMapping): string {
-  const lines: string[] = [
-    "# Plane Launcher workspace mapping",
-    "# Generated by plane-launcher setup",
-    "",
-    `workspace_slug = "${escapeTomlValue(mapping.workspaceSlug)}"`,
-  ];
-
-  if (mapping.apiKey) {
-    lines.push(`api_key = "${escapeTomlValue(mapping.apiKey)}"`);
-  }
-
-  lines.push(""); // trailing newline
-  return lines.join("\n");
+export function getMcpConfigPath(dir: string): string {
+  return join(dir, MCP_CONFIG_NAME);
 }

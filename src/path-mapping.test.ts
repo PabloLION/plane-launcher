@@ -5,10 +5,9 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
-  findMappingConfig,
-  generateMappingConfig,
-  getMappingConfigPath,
-  loadMappingConfig,
+  findMcpConfig,
+  getMcpConfigPath,
+  loadMcpConfig,
   resolveWorkspaceFromPath,
 } from "./path-mapping.js";
 
@@ -20,13 +19,35 @@ function makeTempDir() {
   return dir;
 }
 
-describe("findMappingConfig", () => {
+function writeMcpJson(
+  dir: string,
+  workspaceSlug: string,
+  apiKey?: string,
+): string {
+  const configPath = join(dir, ".mcp.json");
+  const config = {
+    mcpServers: {
+      "plane-local": {
+        command: "npx",
+        args: ["mcp-plane-local"],
+        env: {
+          PLANE_WORKSPACE_SLUG: workspaceSlug,
+          ...(apiKey ? { PLANE_API_KEY: apiKey } : {}),
+          MCP_PLANE_FRONTEND_URL: "http://localhost:9144",
+        },
+      },
+    },
+  };
+  writeFileSync(configPath, JSON.stringify(config, null, 2));
+  return configPath;
+}
+
+describe("findMcpConfig", () => {
   it("finds config in current directory", () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, 'workspace_slug = "test"');
+    const configPath = writeMcpJson(dir, "test");
 
-    const result = findMappingConfig(dir);
+    const result = findMcpConfig(dir);
     expect(result).toBe(configPath);
   });
 
@@ -35,10 +56,9 @@ describe("findMappingConfig", () => {
     const child = join(root, "subdir");
     mkdirSync(child, { recursive: true });
 
-    const configPath = join(root, ".plane-launcher.toml");
-    writeFileSync(configPath, 'workspace_slug = "test"');
+    const configPath = writeMcpJson(root, "test");
 
-    const result = findMappingConfig(child);
+    const result = findMcpConfig(child);
     expect(result).toBe(configPath);
   });
 
@@ -47,10 +67,9 @@ describe("findMappingConfig", () => {
     const child = join(root, "level1", "level2");
     mkdirSync(child, { recursive: true });
 
-    const configPath = join(root, ".plane-launcher.toml");
-    writeFileSync(configPath, 'workspace_slug = "test"');
+    const configPath = writeMcpJson(root, "test");
 
-    const result = findMappingConfig(child);
+    const result = findMcpConfig(child);
     expect(result).toBe(configPath);
   });
 
@@ -58,7 +77,7 @@ describe("findMappingConfig", () => {
     const dir = makeTempDir();
     // No config file created
 
-    const result = findMappingConfig(dir);
+    const result = findMcpConfig(dir);
     expect(result).toBeNull();
   });
 
@@ -68,30 +87,20 @@ describe("findMappingConfig", () => {
     mkdirSync(child, { recursive: true });
 
     // Create configs at both levels
-    writeFileSync(
-      join(root, ".plane-launcher.toml"),
-      'workspace_slug = "root"',
-    );
-    writeFileSync(
-      join(child, ".plane-launcher.toml"),
-      'workspace_slug = "child"',
-    );
+    writeMcpJson(root, "root");
+    const childConfig = writeMcpJson(child, "child");
 
-    const result = findMappingConfig(child);
-    expect(result).toBe(join(child, ".plane-launcher.toml"));
+    const result = findMcpConfig(child);
+    expect(result).toBe(childConfig);
   });
 });
 
-describe("loadMappingConfig", () => {
+describe("loadMcpConfig", () => {
   it("loads valid config with all fields", async () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(
-      configPath,
-      ['workspace_slug = "my-workspace"', 'api_key = "secret-key"'].join("\n"),
-    );
+    const configPath = writeMcpJson(dir, "my-workspace", "secret-key");
 
-    const result = await loadMappingConfig(configPath);
+    const result = await loadMcpConfig(configPath);
 
     expect(result.workspaceSlug).toBe("my-workspace");
     expect(result.apiKey).toBe("secret-key");
@@ -99,60 +108,58 @@ describe("loadMappingConfig", () => {
 
   it("loads config with only required fields", async () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, 'workspace_slug = "minimal"');
+    const configPath = writeMcpJson(dir, "minimal");
 
-    const result = await loadMappingConfig(configPath);
+    const result = await loadMcpConfig(configPath);
 
     expect(result.workspaceSlug).toBe("minimal");
     expect(result.apiKey).toBeUndefined();
   });
 
-  it("throws when workspace_slug is missing", async () => {
+  it("throws when PLANE_WORKSPACE_SLUG is missing", async () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, 'api_key = "some-key"');
+    const configPath = join(dir, ".mcp.json");
+    const config = {
+      mcpServers: {
+        "plane-local": {
+          command: "npx",
+          args: ["mcp-plane-local"],
+          env: {
+            PLANE_API_KEY: "some-key",
+          },
+        },
+      },
+    };
+    writeFileSync(configPath, JSON.stringify(config));
 
-    await expect(loadMappingConfig(configPath)).rejects.toThrow(
-      "Missing required field 'workspace_slug'",
+    await expect(loadMcpConfig(configPath)).rejects.toThrow(
+      "Missing PLANE_WORKSPACE_SLUG",
     );
   });
 
-  it("ignores unknown keys", async () => {
+  it("throws when mcpServers.plane-local.env is missing", async () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(
-      configPath,
-      [
-        'workspace_slug = "test"',
-        'unknown_key = "ignored"',
-        "another_unknown = 123",
-      ].join("\n"),
+    const configPath = join(dir, ".mcp.json");
+    writeFileSync(configPath, JSON.stringify({ mcpServers: {} }));
+
+    await expect(loadMcpConfig(configPath)).rejects.toThrow(
+      "Missing mcpServers.plane-local.env",
     );
-
-    const result = await loadMappingConfig(configPath);
-
-    expect(result.workspaceSlug).toBe("test");
-    // Should not throw and unknown keys are ignored
   });
 
-  it("throws on invalid TOML syntax", async () => {
+  it("throws on invalid JSON syntax", async () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, "invalid = = = toml");
+    const configPath = join(dir, ".mcp.json");
+    writeFileSync(configPath, "invalid json {{{");
 
-    await expect(loadMappingConfig(configPath)).rejects.toThrow();
+    await expect(loadMcpConfig(configPath)).rejects.toThrow();
   });
 });
 
 describe("resolveWorkspaceFromPath", () => {
   it("resolves workspace from config in cwd", async () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(
-      configPath,
-      ['workspace_slug = "resolved-ws"', 'api_key = "resolved-key"'].join("\n"),
-    );
+    const configPath = writeMcpJson(dir, "resolved-ws", "resolved-key");
 
     const result = await resolveWorkspaceFromPath(dir);
 
@@ -167,8 +174,7 @@ describe("resolveWorkspaceFromPath", () => {
     const child = join(root, "deep", "nested");
     mkdirSync(child, { recursive: true });
 
-    const configPath = join(root, ".plane-launcher.toml");
-    writeFileSync(configPath, 'workspace_slug = "parent-ws"');
+    const configPath = writeMcpJson(root, "parent-ws");
 
     const result = await resolveWorkspaceFromPath(child);
 
@@ -187,8 +193,8 @@ describe("resolveWorkspaceFromPath", () => {
 
   it("throws on malformed config file", async () => {
     const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, 'only_project = "missing-workspace"');
+    const configPath = join(dir, ".mcp.json");
+    writeFileSync(configPath, JSON.stringify({ mcpServers: {} }));
 
     await expect(resolveWorkspaceFromPath(dir)).rejects.toThrow(
       "Failed to load workspace mapping",
@@ -196,91 +202,11 @@ describe("resolveWorkspaceFromPath", () => {
   });
 });
 
-describe("getMappingConfigPath", () => {
+describe("getMcpConfigPath", () => {
   it("returns correct config path for directory", () => {
-    const result = getMappingConfigPath("/home/user/project");
+    const result = getMcpConfigPath("/home/user/project");
 
-    expect(result).toBe("/home/user/project/.plane-launcher.toml");
-  });
-});
-
-describe("generateMappingConfig", () => {
-  it("generates config with all fields", () => {
-    const result = generateMappingConfig({
-      workspaceSlug: "my-ws",
-      apiKey: "key-xyz",
-    });
-
-    expect(result).toContain('workspace_slug = "my-ws"');
-    expect(result).toContain('api_key = "key-xyz"');
-    expect(result).toContain("# Plane Launcher workspace mapping");
-  });
-
-  it("generates config with only required fields", () => {
-    const result = generateMappingConfig({
-      workspaceSlug: "minimal-ws",
-    });
-
-    expect(result).toContain('workspace_slug = "minimal-ws"');
-    expect(result).not.toContain("api_key");
-  });
-
-  it("generates valid TOML that can be parsed", async () => {
-    const generated = generateMappingConfig({
-      workspaceSlug: "roundtrip",
-      apiKey: "key-rt",
-    });
-
-    // Write and read back
-    const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, generated);
-
-    const parsed = await loadMappingConfig(configPath);
-
-    expect(parsed.workspaceSlug).toBe("roundtrip");
-    expect(parsed.apiKey).toBe("key-rt");
-  });
-
-  it("escapes double quotes in values", async () => {
-    const generated = generateMappingConfig({
-      workspaceSlug: 'workspace-with-"quotes"',
-      apiKey: 'key-with-"special"-chars',
-    });
-
-    // Should contain escaped quotes
-    expect(generated).toContain(
-      'workspace_slug = "workspace-with-\\"quotes\\""',
-    );
-    expect(generated).toContain('api_key = "key-with-\\"special\\"-chars"');
-
-    // Verify it parses correctly
-    const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, generated);
-
-    const parsed = await loadMappingConfig(configPath);
-    expect(parsed.workspaceSlug).toBe('workspace-with-"quotes"');
-    expect(parsed.apiKey).toBe('key-with-"special"-chars');
-  });
-
-  it("escapes backslashes in values", async () => {
-    const generated = generateMappingConfig({
-      workspaceSlug: "workspace\\with\\backslashes",
-    });
-
-    // Should contain escaped backslashes
-    expect(generated).toContain(
-      'workspace_slug = "workspace\\\\with\\\\backslashes"',
-    );
-
-    // Verify it parses correctly
-    const dir = makeTempDir();
-    const configPath = join(dir, ".plane-launcher.toml");
-    writeFileSync(configPath, generated);
-
-    const parsed = await loadMappingConfig(configPath);
-    expect(parsed.workspaceSlug).toBe("workspace\\with\\backslashes");
+    expect(result).toBe("/home/user/project/.mcp.json");
   });
 });
 
