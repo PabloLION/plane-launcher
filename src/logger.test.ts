@@ -7,35 +7,27 @@ describe("logger", () => {
     vi.restoreAllMocks();
   });
 
-  it("logs info messages to console.log", () => {
-    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
-    info("test info message");
-    expect(spy).toHaveBeenCalledWith("[info] test info message");
-  });
-
-  it("logs warn messages to console.warn", () => {
-    const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    warn("test warning message");
-    expect(spy).toHaveBeenCalledWith("[warn] test warning message");
-  });
-
-  it("logs error messages to console.error", () => {
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    error("test error message");
-    expect(spy).toHaveBeenCalledWith("[error] test error message");
-  });
-
-  it("uses correct prefix for each level", () => {
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("logs all messages to stderr (console.error) to keep stdout clean for MCP", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    info("info message");
+    warn("warning message");
+    error("error message");
+
+    expect(errorSpy).toHaveBeenNthCalledWith(1, "[info] info message");
+    expect(errorSpy).toHaveBeenNthCalledWith(2, "[warn] warning message");
+    expect(errorSpy).toHaveBeenNthCalledWith(3, "[error] error message");
+  });
+
+  it("uses correct prefix for each log level", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     log("info", "msg");
     log("warn", "msg");
     log("error", "msg");
 
-    expect(logSpy).toHaveBeenCalledWith("[info] msg");
-    expect(warnSpy).toHaveBeenCalledWith("[warn] msg");
-    expect(errorSpy).toHaveBeenCalledWith("[error] msg");
+    expect(spy).toHaveBeenNthCalledWith(1, "[info] msg");
+    expect(spy).toHaveBeenNthCalledWith(2, "[warn] msg");
+    expect(spy).toHaveBeenNthCalledWith(3, "[error] msg");
   });
 });

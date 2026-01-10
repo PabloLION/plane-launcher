@@ -8,17 +8,14 @@ const LEVEL_PREFIX: Record<LogLevel, string> = {
   error: "[error]",
 };
 
+/**
+ * All log output goes to stderr to keep stdout clean for structured output.
+ * This is critical for MCP mode where stdout is used for JSON-RPC messages.
+ */
 export function log(level: LogLevel, message: string) {
   const prefix = LEVEL_PREFIX[level];
   const line = `${prefix} ${message}`;
-
-  if (level === "error") {
-    console.error(line);
-  } else if (level === "warn") {
-    console.warn(line);
-  } else {
-    console.log(line);
-  }
+  console.error(line);
 }
 
 export const info = (message: string) => log("info", message);

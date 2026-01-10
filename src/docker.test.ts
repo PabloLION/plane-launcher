@@ -278,8 +278,8 @@ describe("docker lifecycle", () => {
       }
     });
 
-    // Capture console.warn to verify the warning message
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // Capture console.error to verify the warning message (logger outputs to stderr)
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     vi.stubGlobal(
       "fetch",
@@ -305,11 +305,11 @@ describe("docker lifecycle", () => {
     // After restart, container is started fresh
     expect(result.startedPlane).toBe(true);
     // Verify the warning was logged about unhealthy state
-    expect(warnSpy).toHaveBeenCalledWith(
+    expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining("Plane running but not healthy"),
     );
 
-    warnSpy.mockRestore();
+    errorSpy.mockRestore();
     rmSync(home, { recursive: true, force: true });
   });
 
