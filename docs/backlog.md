@@ -43,11 +43,17 @@ See Epic 7 Story 7.2 for details.
 
 ## Recently Completed
 
+### DEV-32: Consolidate config to .mcp.json only
+
+**Context:** Eliminated `.plane-launcher.toml` in favor of reading credentials
+directly from `.mcp.json` (`mcpServers.plane-local.env`). This simplifies the
+config story - users only need one file. Implemented in Epic 7 Story 7.5.
+
 ### DEV-29: Remove credential duplication from global config
 
 **Context:** Global config now only stores launcher settings (ports, timeouts,
-Docker options). Credentials are stored solely in per-directory
-`.plane-launcher.toml` files.
+Docker options). Credentials are read from per-directory `.mcp.json` files.
+(Updated by DEV-32)
 
 ### DEV-30: default_project_id is collected but unused
 

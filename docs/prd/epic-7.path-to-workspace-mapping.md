@@ -39,6 +39,7 @@ directory, eliminating the need to manually specify `--workspace` and
 | 7.2   | Multi-Workspace Routing        | N/A      | DEV-3  | Non-goal |
 | 7.3   | Per-Directory Setup Workflow   | Medium   | DEV-20 | Done     |
 | 7.4   | Platform-Specific Config Paths | Low      | DEV-21 | Done     |
+| 7.5   | Config File Consolidation      | Medium   | DEV-32 | Done     |
 
 ### Story Summaries
 
@@ -58,12 +59,16 @@ workspace/project creation.
 locations (XDG on Linux, `~/Library/Application Support/` on macOS, `%APPDATA%`
 on Windows).
 
+**7.5 Config File Consolidation (DEV-32):** Eliminate `.plane-launcher.toml` in
+favor of reading credentials directly from `.mcp.json`
+(`mcpServers.plane-local.env`). Users only need one config file.
+
 ## Compatibility Requirements
 
 - [x] Existing `--workspace` and `--project` CLI flags remain functional
-- [ ] Existing `.mcp.json` config format unchanged
-- [ ] MCP server API calls unchanged (still uses workspace_slug + project_id)
-- [ ] No breaking changes to current user workflows
+- [x] `.mcp.json` config format extended (now also used for workspace resolution)
+- [x] MCP server API calls unchanged (still uses workspace_slug + project_id)
+- [x] No breaking changes to current user workflows
 
 ## Risk Mitigation
 
@@ -93,3 +98,4 @@ on Windows).
 - DEV-3: Multi-Workspace Routing → Story 7.2
 - DEV-20: Streamline per-directory setup workflow → Story 7.3
 - DEV-21: Support platform-specific config paths → Story 7.4
+- DEV-32: Consolidate config to .mcp.json only → Story 7.5
