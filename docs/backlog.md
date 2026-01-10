@@ -7,17 +7,6 @@
 
 ## Current Priorities (High)
 
-### DEV-29: Remove credential duplication from global config
-
-Global config (`~/.config/plane-launcher/config.toml`) duplicates credentials
-already stored in per-project `.plane-launcher.toml`. This creates
-synchronization issues and confusion.
-
-### DEV-30: default_project_id is collected but unused
-
-The onboarding flow collects `default_project_id` but it's never used by the MCP
-server. Either implement project scoping or remove the field.
-
 ### DEV-31: Workspace migration on folder move
 
 When a project folder is moved/renamed, the workspace association breaks. Need
@@ -53,6 +42,17 @@ See Epic 7 Story 7.2 for details.
 ---
 
 ## Recently Completed
+
+### DEV-29: Remove credential duplication from global config
+
+**Context:** Global config now only stores launcher settings (ports, timeouts,
+Docker options). Credentials are stored solely in per-directory
+`.plane-launcher.toml` files.
+
+### DEV-30: default_project_id is collected but unused
+
+**Context:** Removed unused `default_project_id` field from config and
+onboarding. Created DEV-34 for future MCP wrapper layer enhancement.
 
 ### DEV-21: Support platform-specific config paths
 
