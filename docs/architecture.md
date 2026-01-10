@@ -240,7 +240,95 @@ Biome, Vitest, Husky, etc.
 - **Coverage goal:** 80%+ for config/error modules; Docker + MCP modules rely on
   targeted unit tests plus manual QA due to external dependencies.
 
-## 10. Future Hooks
+## 10. Setup Command Flow
+
+The `plane-launcher setup` command handles first-time configuration. This flow
+creates the necessary account, workspace, and credentials.
+
+### Flow Diagram
+
+```text
+┌─────────────────────────────────────────────────────────────────┐
+│ plane-launcher setup [--api-key K] [--workspace-slug S]         │
+└───────────────────────────────────┬─────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼─────────────────────────────┐
+│ CLI Credential Validation                                       │
+│ - If only --api-key OR only --workspace-slug → ERROR            │
+│ - Both or neither must be provided                              │
+└───────────────────────────────────┬─────────────────────────────┘
+                                    │
+┌───────────────────────────────────▼─────────────────────────────┐
+│ Prerequisites Detection                                         │
+│ ┌─────────────────┬────────────────────────────────────────────┐│
+│ │ Check           │ Meaning                                    ││
+│ ├─────────────────┼────────────────────────────────────────────┤│
+│ │ dockerRunning   │ Docker daemon is responsive                ││
+│ │ planeHealthy    │ Plane containers are running and healthy   ││
+│ │ tokenExists     │ API key found (CLI, env, or .mcp.json)     ││
+│ │ workspaceExists │ API validates credentials against Plane    ││
+│ │ mcpConfigExists │ .mcp.json file exists in current directory ││
+│ └─────────────────┴────────────────────────────────────────────┘│
+└───────────────────────────────────┬─────────────────────────────┘
+                                    │
+         ┌──────────────────────────┼──────────────────────────┐
+         │                          │                          │
+    allReady=true         !dockerRunning              needs work
+    (exit early)          (exit with error)                │
+                                                           │
+┌──────────────────────────────────────────────────────────┤
+│ Ensure Plane Running                                     │
+│ - If !planeHealthy → start containers via docker compose │
+└──────────────────────────────────────────────────────────┤
+                                                           │
+┌──────────────────────────────────────────────────────────┤
+│ Credential Resolution (PICK ONE PATH):                   │
+│                                                          │
+│ ┌─────────────────────────────────────────────────────┐  │
+│ │ Path A: Manual Credentials                          │  │
+│ │ Condition: hasManualCredentials && !mcpConfigExists │  │
+│ │ Action: Write .mcp.json with provided creds         │  │
+│ └─────────────────────────────────────────────────────┘  │
+│                                                          │
+│ ┌─────────────────────────────────────────────────────┐  │
+│ │ Path B: Browser Onboarding (sequential steps)       │  │
+│ │ Condition: needsBrowserOnboarding                   │  │
+│ │ Steps:                                              │  │
+│ │   1. Create agent account (agent@plane.local)       │  │
+│ │   2. Create workspace ({folder}-{hash})             │  │
+│ │   3. Generate API token                             │  │
+│ │   4. Write .mcp.json with generated creds           │  │
+│ └─────────────────────────────────────────────────────┘  │
+│                                                          │
+│ ┌─────────────────────────────────────────────────────┐  │
+│ │ Path C: Config Generation Only                      │  │
+│ │ Condition: !mcpConfigExists && tokenExists          │  │
+│ │ Action: Write .mcp.json with existing creds         │  │
+│ └─────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Key Terms
+
+| Term | Definition |
+|------|------------|
+| `hasManualCredentials` | Both `--api-key` and `--workspace-slug` provided via CLI |
+| `needsBrowserOnboarding` | No valid credentials and browser automation required |
+| `needsConfigGeneration` | `.mcp.json` file doesn't exist (`!mcpConfigExists`) |
+| `tokenExists` | API key found from any source (CLI, env, config) |
+| `allReady` | All prerequisites satisfied, no setup needed |
+
+### Known Issues (see backlog)
+
+The current setup flow has several limitations:
+
+1. Browser onboarding assumes fresh Plane (always tries sign-up)
+2. No login flow for existing accounts
+3. `.mcp.json` is overwritten, not merged (loses other MCP servers)
+4. Path C can write empty workspace_slug if token exists but slug doesn't
+5. Hardcoded agent credentials not customizable
+
+## 11. Future Hooks
 
 - Compose template loader designed to swap to remote bundles or per-profile
   overrides post-MVP.
