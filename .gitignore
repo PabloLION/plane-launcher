@@ -1,5 +1,11 @@
 .dev
-# BMAD (local only)
+
+# BMAD framework (install via bmad-method)
+_bmad/
+_bmad-output/
+
+# Claude Code local settings
+.claude/
 
 # Node / TypeScript artifacts
 node_modules/
