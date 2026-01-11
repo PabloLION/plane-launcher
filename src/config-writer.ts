@@ -83,9 +83,8 @@ export async function writeMcpJson(
 
   // Read existing config to preserve other MCP servers
   const existingConfig = await readExistingConfig(mcpJsonPath);
-  const hadExistingServers =
-    existingConfig.mcpServers &&
-    Object.keys(existingConfig.mcpServers).length > 0;
+  const existingServerKeys = Object.keys(existingConfig.mcpServers || {});
+  const otherServers = existingServerKeys.filter((k) => k !== "plane-local");
 
   // Merge: preserve existing structure, add/update plane-local
   const mergedConfig: McpJsonConfig = {
@@ -99,16 +98,13 @@ export async function writeMcpJson(
   const content = JSON.stringify(mergedConfig, null, 2);
   await writeFile(mcpJsonPath, content, "utf8");
 
-  const otherServers = Object.keys(existingConfig.mcpServers || {}).filter(
-    (k) => k !== "plane-local",
-  );
   if (otherServers.length > 0) {
     info(`Preserved existing MCP servers: ${otherServers.join(", ")}`);
   }
 
   info(`Wrote MCP config to ${mcpJsonPath}`);
 
-  return { path: mcpJsonPath, merged: Boolean(hadExistingServers) };
+  return { path: mcpJsonPath, merged: existingServerKeys.length > 0 };
 }
 
 export async function validateApiKey(

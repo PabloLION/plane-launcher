@@ -30,13 +30,15 @@ import {
 } from "./config-writer.js";
 import type { OnboardingCredentials } from "./setup.js";
 
+const testCredentials: OnboardingCredentials = {
+  workspaceSlug: "test-workspace-abcd",
+  userEmail: "agent@plane.local",
+  apiToken: "test-api-token-12345",
+};
+
 describe("writeMcpJson", () => {
   let testDir: string;
-  const credentials: OnboardingCredentials = {
-    workspaceSlug: "test-workspace-abcd",
-    userEmail: "agent@plane.local",
-    apiToken: "test-api-token-12345",
-  };
+  const credentials = testCredentials;
 
   beforeEach(async () => {
     testDir = join(tmpdir(), `config-writer-test-${Date.now()}`);
@@ -298,11 +300,7 @@ describe("validateApiKey", () => {
 
 describe("writeConfigs", () => {
   let testDir: string;
-  const credentials: OnboardingCredentials = {
-    workspaceSlug: "test-workspace-abcd",
-    userEmail: "agent@plane.local",
-    apiToken: "test-api-token-12345",
-  };
+  const credentials = testCredentials;
 
   beforeEach(async () => {
     vi.clearAllMocks();
