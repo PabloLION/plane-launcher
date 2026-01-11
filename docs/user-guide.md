@@ -139,6 +139,113 @@ The launcher reads credentials in this order (later overrides earlier):
 2. **Environment variables** (`PLANE_API_KEY`, `PLANE_WORKSPACE_SLUG`)
 3. **CLI arguments** (`--api-key`, `--workspace-slug`)
 
+## Credential Storage
+
+The `.mcp.json` file contains your Plane API key. There are two approaches
+to storing credentials, each with different security trade-offs.
+
+### Option 1: Direct Storage (Simple, not git-safe)
+
+Credentials stored directly in the file. The setup command uses this by default.
+
+```json
+{
+  "mcpServers": {
+    "plane-local": {
+      "command": "npx",
+      "args": ["mcp-plane-local"],
+      "env": {
+        "PLANE_API_KEY": "pl_your_actual_api_key_here",
+        "PLANE_WORKSPACE_SLUG": "my-workspace-a1b2"
+      }
+    }
+  }
+}
+```
+
+**Pros:**
+
+- Simple, no extra setup
+- Works immediately after `setup`
+
+**Cons:**
+
+- API key visible in file
+- Must be in `.gitignore` (cannot commit)
+
+### Option 2: Environment Variable Expansion (Git-safe)
+
+Claude Code supports `${VAR}` expansion in `.mcp.json`. Store secrets in
+environment, reference them in config.
+
+```json
+{
+  "mcpServers": {
+    "plane-local": {
+      "command": "npx",
+      "args": ["mcp-plane-local"],
+      "env": {
+        "PLANE_API_KEY": "${PLANE_API_KEY}",
+        "PLANE_WORKSPACE_SLUG": "my-workspace-a1b2"
+      }
+    }
+  }
+}
+```
+
+**Pros:**
+
+- Config file can be committed to git
+- Secrets stay in environment (shell profile, `.env`, secret manager)
+- Team members can share config with different credentials
+
+**Cons:**
+
+- Requires environment setup before running Claude Code
+- More setup steps
+
+**Environment setup options:**
+
+```bash
+# Option A: Shell profile (~/.zshrc or ~/.bashrc)
+export PLANE_API_KEY="pl_your_actual_api_key_here"
+
+# Option B: .env file (source before running Claude Code)
+# Create .env in project root (add to .gitignore!)
+echo 'PLANE_API_KEY=pl_your_actual_api_key_here' >> .env
+source .env && claude  # or your editor command
+
+# Option C: direnv (auto-loads .envrc per directory)
+echo 'export PLANE_API_KEY="pl_your_actual_api_key_here"' >> .envrc
+direnv allow
+```
+
+### Git Configuration
+
+**If using direct storage (Option 1):**
+
+```bash
+# Add to .gitignore
+echo '.mcp.json' >> .gitignore
+```
+
+**If using env var expansion (Option 2):**
+
+```bash
+# Safe to commit .mcp.json
+# But if using .env file, add that to .gitignore
+echo '.env' >> .gitignore
+```
+
+### Recommendations
+
+| Scenario | Recommended Approach |
+|----------|---------------------|
+| Personal project | Direct storage + `.gitignore` |
+| Team project | Env var expansion |
+| CI/CD | Env var expansion with secrets manager |
+| Quick testing | Direct storage |
+
 ## Typical Session
 
 Once configured, a typical AI assistant session:

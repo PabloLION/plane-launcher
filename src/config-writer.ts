@@ -1,5 +1,4 @@
-import { existsSync } from "node:fs";
-import { copyFile, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { info, warn } from "./logger.js";
@@ -7,59 +6,105 @@ import type { OnboardingCredentials } from "./setup.js";
 
 export interface ConfigWriteResult {
   mcpJsonPath: string;
-  backedUpMcpJson: boolean;
+  merged: boolean;
 }
 
-function generateMcpJsonContent(
+export class ConfigWriteError extends Error {
+  constructor(
+    message: string,
+    public readonly code: string,
+  ) {
+    super(message);
+    this.name = "ConfigWriteError";
+  }
+}
+
+interface McpServerEntry {
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  [key: string]: unknown;
+}
+
+interface McpJsonConfig {
+  mcpServers?: Record<string, McpServerEntry>;
+  [key: string]: unknown;
+}
+
+function generatePlaneLocalEntry(
   credentials: OnboardingCredentials,
   frontendUrl: string,
-): string {
-  const config = {
-    mcpServers: {
-      "plane-local": {
-        command: "npx",
-        args: ["mcp-plane-local"],
-        env: {
-          PLANE_API_KEY: credentials.apiToken,
-          PLANE_WORKSPACE_SLUG: credentials.workspaceSlug,
-          MCP_PLANE_FRONTEND_URL: frontendUrl,
-        },
-      },
+): McpServerEntry {
+  return {
+    command: "npx",
+    args: ["mcp-plane-local"],
+    env: {
+      PLANE_API_KEY: credentials.apiToken,
+      PLANE_WORKSPACE_SLUG: credentials.workspaceSlug,
+      MCP_PLANE_FRONTEND_URL: frontendUrl,
     },
   };
-
-  return JSON.stringify(config, null, 2);
 }
 
-async function backupFile(filePath: string): Promise<boolean> {
-  if (!existsSync(filePath)) {
-    return false;
+async function readExistingConfig(filePath: string): Promise<McpJsonConfig> {
+  try {
+    const content = await readFile(filePath, "utf8");
+    return JSON.parse(content) as McpJsonConfig;
+  } catch {
+    return {};
+  }
+}
+
+function validateCredentials(credentials: OnboardingCredentials): void {
+  if (!credentials.workspaceSlug || credentials.workspaceSlug.trim() === "") {
+    throw new ConfigWriteError(
+      "Cannot write config: workspace_slug is empty or missing",
+      "E_EMPTY_WORKSPACE_SLUG",
+    );
   }
 
-  const backupPath = `${filePath}.backup`;
-  await copyFile(filePath, backupPath);
-  warn(`Existing ${filePath} backed up to ${backupPath}`);
-  return true;
+  if (!credentials.apiToken || credentials.apiToken.trim() === "") {
+    throw new ConfigWriteError(
+      "Cannot write config: API token is empty or missing",
+      "E_EMPTY_API_TOKEN",
+    );
+  }
 }
 
 export async function writeMcpJson(
   credentials: OnboardingCredentials,
   frontendUrl: string,
   cwd: string = process.cwd(),
-): Promise<{ path: string; backedUp: boolean }> {
+): Promise<{ path: string; merged: boolean }> {
   const mcpJsonPath = join(cwd, ".mcp.json");
 
-  const backedUp = await backupFile(mcpJsonPath);
+  // Validate credentials before any file operations
+  validateCredentials(credentials);
 
-  const content = generateMcpJsonContent(credentials, frontendUrl);
+  // Read existing config to preserve other MCP servers
+  const existingConfig = await readExistingConfig(mcpJsonPath);
+  const existingServerKeys = Object.keys(existingConfig.mcpServers || {});
+  const otherServers = existingServerKeys.filter((k) => k !== "plane-local");
+
+  // Merge: preserve existing structure, add/update plane-local
+  const mergedConfig: McpJsonConfig = {
+    ...existingConfig,
+    mcpServers: {
+      ...existingConfig.mcpServers,
+      "plane-local": generatePlaneLocalEntry(credentials, frontendUrl),
+    },
+  };
+
+  const content = JSON.stringify(mergedConfig, null, 2);
   await writeFile(mcpJsonPath, content, "utf8");
 
-  // Validate by parsing
-  JSON.parse(await readFile(mcpJsonPath, "utf8"));
+  if (otherServers.length > 0) {
+    info(`Preserved existing MCP servers: ${otherServers.join(", ")}`);
+  }
 
   info(`Wrote MCP config to ${mcpJsonPath}`);
 
-  return { path: mcpJsonPath, backedUp };
+  return { path: mcpJsonPath, merged: existingServerKeys.length > 0 };
 }
 
 export async function validateApiKey(
@@ -84,10 +129,13 @@ export async function writeConfigs(
 ): Promise<ConfigWriteResult> {
   info("Writing configuration files...");
 
-  // Validate API key first
+  // Validate API key first - block write on failure
   const isValid = await validateApiKey(credentials.apiToken, backendUrl);
   if (!isValid) {
-    warn("API key validation failed - config files will still be written");
+    throw new ConfigWriteError(
+      "API key validation failed. Please provide a valid API key.",
+      "E_INVALID_API_KEY",
+    );
   }
 
   const mcpResult = await writeMcpJson(credentials, frontendUrl, cwd);
@@ -104,6 +152,6 @@ export async function writeConfigs(
 
   return {
     mcpJsonPath: mcpResult.path,
-    backedUpMcpJson: mcpResult.backedUp,
+    merged: mcpResult.merged,
   };
 }

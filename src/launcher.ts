@@ -95,19 +95,6 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
       process.exitCode = 1;
       return;
     }
-  } else if (result.needsConfigGeneration && result.status.tokenExists) {
-    // Token exists but no .mcp.json - generate config with existing credentials
-    info("\nGenerating config files with existing credentials...");
-    await writeConfigs(
-      {
-        workspaceSlug: config.workspaceSlug || "",
-        userEmail: "",
-        apiToken: config.apiKey || "",
-      },
-      config.frontendUrl,
-      config.backendUrl,
-      process.cwd(),
-    );
   }
   /* v8 ignore stop */
 }
