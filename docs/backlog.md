@@ -17,20 +17,16 @@ Issues discovered during onboarding flow analysis. See Plane for full details.
 
 | Issue | Title | Priority |
 |-------|-------|----------|
-| DEV-35 | .mcp.json overwrites instead of merges | **Urgent** |
 | DEV-36 | Browser onboarding assumes fresh Plane instance | High |
 | DEV-37 | No login flow for existing accounts | High |
-| DEV-38 | Empty workspace_slug can be written to config | High |
 | DEV-39 | No existing workspace selection in browser flow | Medium |
 | DEV-40 | Hardcoded agent credentials in browser onboarding | Medium |
 | DEV-41 | Fragile UI selectors in browser automation | Medium |
 | DEV-42 | No retry for browser automation failures | Medium |
 | DEV-43 | workspaceExists=null incorrectly triggers browser onboarding | Medium |
 | DEV-44 | Workspace name not customizable in browser flow | Low |
-| DEV-45 | API key validation doesn't block config write | Low |
 | DEV-46 | No retry for workspace existence check | Low |
 | DEV-47 | --headed flag description is misleading | Low |
-| DEV-48 | Dead code: Path C in setup flow | Low |
 
 ---
 
@@ -101,3 +97,14 @@ conventions:
 - Linux: `$XDG_CONFIG_HOME/plane-launcher/` or `~/.config/plane-launcher/`
 - macOS: `~/Library/Application Support/plane-launcher/`
 - Windows: `%APPDATA%/plane-launcher/`
+
+### Epic 8: Config Writer Robustness (DEV-35, DEV-38, DEV-45, DEV-48)
+
+**Context:** Implemented config merge logic and validation gates in Epic 8.
+
+- DEV-35: `.mcp.json` now merges plane-local entry, preserving other MCP servers
+- DEV-38: Workspace slug is validated as non-empty before config write
+- DEV-45: API key is validated against Plane API before config write
+- DEV-48: Removed unreachable Path C code (tokenExists && needsConfigGeneration)
+
+See `docs/prd/epic-8.config-writer-robustness.md` for full details.
