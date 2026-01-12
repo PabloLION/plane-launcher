@@ -2,6 +2,7 @@
 
 # BMAD method (https://github.com/bmad-method)
 _bmad/              # Framework files - install via bmad-method
+_bmad-output/       # Intermediate working files - final docs go to docs/
 
 # Claude Code
 .claude/settings.local.json  # User-specific permissions (auto-generated)
