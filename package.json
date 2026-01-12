@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "check": "npm run check:code && npm run check:types && npm run check:md",
     "check:code": "biome check .",
-    "check:md": "markdownlint \"**/*.md\" --ignore node_modules --ignore .bmad-core --ignore _bmad --ignore _bmad-output",
+    "check:md": "markdownlint \"**/*.md\" --ignore node_modules --ignore .bmad-core --ignore _bmad",
     "check:types": "tsc --noEmit",
     "clean": "rm -rf dist",
     "dev": "tsx watch src/launcher.ts",
@@ -17,7 +17,7 @@
     "docker:run": "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ~/.mcp-plane-local:/root/.mcp-plane-local -p 9143:9143 -p 9144:9144 -p 9145:9145 mcp-plane-local",
     "fix": "npm run fix:code && npm run fix:md",
     "fix:code": "biome check --write .",
-    "fix:md": "markdownlint --fix \"**/*.md\" --ignore node_modules --ignore .bmad-core --ignore _bmad --ignore _bmad-output",
+    "fix:md": "markdownlint --fix \"**/*.md\" --ignore node_modules --ignore .bmad-core --ignore _bmad",
     "prepare": "husky",
     "prepublishOnly": "npm run build",
     "setup:test-env": "tsx scripts/setup-test-env.ts --timestamp",
@@ -49,7 +49,7 @@
   "files": ["dist"],
   "lint-staged": {
     "*.{ts,tsx,js,json}": "biome check --write",
-    "*.md": "markdownlint --fix --ignore node_modules --ignore .bmad-core --ignore _bmad --ignore _bmad-output"
+    "*.md": "markdownlint --fix --ignore node_modules --ignore .bmad-core --ignore _bmad"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.2",
