@@ -1,5 +1,11 @@
 # Plane Launcher - Project Guidelines
 
+## Communication Rules
+
+- **Answer quick questions first**: Always answer user's quick questions and
+  vocabulary questions at the start of a response before moving to other topics
+  or actions.
+
 ## Terminology
 
 ### Account Types
@@ -10,7 +16,7 @@ Avoid the ambiguous term "user" which could mean admin, agent, or human.
 |------|---------|
 | **human** | The actual person using the system |
 | **account** | A Plane account entity (login credentials) |
-| **agent account** | The automated account created for MCP (`agent@plane.local`) |
+| **agent account** | The automated account for MCP, one per workspace (`agent-{workspace-slug}@plane.local`) |
 | **admin account** | A Plane administrator account |
 
 ### Configuration
