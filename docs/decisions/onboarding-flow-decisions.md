@@ -63,7 +63,7 @@ This split eliminates the `--reuse` flag complexity.
                             │
                             ▼
 ┌─────────────────────────────────────────────────────┐
-│ 2.1 Check fresh status (API)            [DEV-50]    │
+│ 2.1 Check fresh status (API)                        │
 │     GET /api/instances/                             │
 │     → is_setup_done field                           │
 └───────────────────────────┬─────────────────────────┘
@@ -93,7 +93,7 @@ This split eliminates the `--reuse` flag complexity.
 │                                                     │
 │ Flags:                                              │
 │   --workspace-slug S : Custom slug (optional)       │
-│   -y, --yes          : Non-interactive    [DEV-58]  │
+│   -y, --yes          : Non-interactive              │
 │   --api-key          : IGNORED (use link instead)   │
 └───────────────────────────┬─────────────────────────┘
                             │
@@ -105,16 +105,15 @@ This split eliminates the `--reuse` flag complexity.
 │ │   → Use provided value                          │ │
 │ │ Else if interactive (no -y):                    │ │
 │ │   → Prompt with default {folder}-{8-char-hash}  │ │
-│ │   → User can accept or customize     [DEV-44]   │ │
+│ │   → User can accept or customize                │ │
 │ │ Else (-y non-interactive):                      │ │
 │ │   → Use default {folder}-{8-char-hash}          │ │
 │ └─────────────────────────────────────────────────┘ │
-│                                         [DEV-53]    │
 └───────────────────────────┬─────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────┐
-│ 3.2 Check workspace exists (API)        [DEV-46]    │
+│ 3.2 Check workspace exists (API)                    │
 └───────────────┬─────────────────────────────────────┘
                 │
         ┌───────┴───────┐
@@ -129,36 +128,36 @@ This split eliminates the `--reuse` flag complexity.
 └───────────────────┘   │
                         ▼
 ┌─────────────────────────────────────────────────────┐
-│ 3.3 Create agent account                [DEV-40]    │
+│ 3.3 Create agent account                            │
 │     Email: agent-{slug}@plane.local                 │
 │     Password: AGENT_PASSWORD constant               │
-│     Method: Browser                     [DEV-41]    │
-│     Retry on failure                    [DEV-42]    │
+│     Method: Browser                                 │
+│     Retry on failure                                │
 └───────────────────────────┬─────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────┐
-│ 3.4 Create workspace                    [DEV-41]    │
+│ 3.4 Create workspace                                │
 │     Name: {folder-name}                             │
 │     Slug: {workspace-slug}                          │
 │     Description: Path: {absolute-path}              │
-│     Retry on failure                    [DEV-42]    │
+│     Retry on failure                                │
 └───────────────────────────┬─────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────┐
-│ 3.5 Generate API token                  [DEV-41]    │
+│ 3.5 Generate API token                              │
 │     Token name: plane-launcher-mcp                  │
-│     Retry on failure                    [DEV-42]    │
+│     Retry on failure                                │
 └───────────────────────────┬─────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────┐
 │ 3.6 Validate & Write .mcp.json                      │
-│     - Validate credentials              [DEV-45]    │
-│     - Validate slug non-empty           [DEV-38]    │
-│     - Backup existing                   [DEV-59]    │
-│     - Merge, preserve other servers     [DEV-35]    │
+│     - Validate credentials                          │
+│     - Validate slug non-empty                       │
+│     - Backup existing                               │
+│     - Merge, preserve other servers                 │
 └───────────────────────────┬─────────────────────────┘
                             │
                             ▼
@@ -171,7 +170,7 @@ This split eliminates the `--reuse` flag complexity.
 ┌─────────────────────────────────────────────────────┐
 │ link                                                │
 │ Mode A: --api-key K --workspace-slug S              │
-│ Mode B: --from <path>                   [DEV-63]    │
+│ Mode B: --from <path>                               │
 │ (mutually exclusive, one required)                  │
 └───────────────────────────┬─────────────────────────┘
                             │
@@ -184,7 +183,7 @@ This split eliminates the `--reuse` flag complexity.
                             │
                             ▼
 ┌─────────────────────────────────────────────────────┐
-│ L.2 Validate credentials (API)          [DEV-45]    │
+│ L.2 Validate credentials (API)                      │
 └───────────────┬─────────────────────────────────────┘
                 │
         ┌───────┴───────┐
@@ -198,7 +197,7 @@ This split eliminates the `--reuse` flag complexity.
                         ▼
 ┌─────────────────────────────────────────────────────┐
 │ L.3 Write .mcp.json                                 │
-│     - Backup, validate, merge           [DEV-35]    │
+│     - Backup, validate, merge                       │
 └───────────────────────────┬─────────────────────────┘
                             │
                             ▼
@@ -380,5 +379,8 @@ Same logic in both modes - `-y` just auto-accepts defaults.
 
 ## Related Documents
 
-- **Epics & Stories**: `_bmad-output/planning-artifacts/epics.md`
-- **Draft Epics**: `docs/prd/_drafts/epic-9.*.md` through `epic-12.*.md`
+- **Epic Index**: `docs/prd/epic-index.md` (requirements and epic summaries)
+- **Epic 9**: `docs/prd/epic-9.robust-onboarding-detection.md`
+- **Epic 10**: `docs/prd/epic-10.browser-automation-hardening.md`
+- **Epic 11**: `docs/prd/epic-11.credential-config-quality.md`
+- **Epic 12**: `docs/prd/epic-12.cli-experience.md`

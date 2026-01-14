@@ -1,58 +1,112 @@
 # Epic 10: Browser Automation Hardening
 
-## Epic Goal
-
 Make browser automation reliable and maintainable for creating agent accounts,
 workspaces, and API tokens.
 
-## Epic Description
+## Story 10.1: Configurable Agent Credentials (DEV-40)
 
-### Existing System Context
+As an administrator,
+I want to configure agent account credentials,
+So that I can use secure passwords instead of hardcoded defaults.
 
-- **Current functionality:** Browser automation with hardcoded selectors and no
-  retry mechanism
-- **Technology stack:** Playwright, TypeScript
-- **Integration points:** Plane UI pages (signup, workspace creation, API tokens)
+**Acceptance Criteria:**
 
-### Enhancement Details
+**Given** AGENT_PASSWORD environment variable is set
+**When** agent account is created
+**Then** the configured password is used
 
-- **What's being added:** Robust selectors, retry mechanism, configurable
-  credentials
-- **Browser operations:** All in Phase 3 (agent account, workspace, API token)
-- **Selector strategy:** Use data-testid, aria-labels, or stable class patterns
-- **Retry logic:** Exponential backoff with configurable max attempts
-- **Success criteria:**
-  - UI changes don't break automation
-  - Transient failures recovered automatically
-  - Agent credentials configurable for security
+**Given** no environment variable is set
+**When** agent account is created
+**Then** default password from constants is used
 
-## Stories
+**Given** agent email follows pattern
+**When** workspace slug is "my-project-a1b2c3d4"
+**Then** agent email is "agent-my-project-a1b2c3d4@plane.local"
 
-| Story | Title                        | Priority | Issue  | Status  |
-| ----- | ---------------------------- | -------- | ------ | ------- |
-| 10.1  | Configurable Agent Creds     | Medium   | DEV-40 | Pending |
-| 10.2  | Robust UI Selectors          | Medium   | DEV-41 | Pending |
-| 10.3  | Retry Mechanism              | Medium   | DEV-42 | Pending |
-| 10.4  | Workspace Slug Customization | Low      | DEV-44 | Pending |
-| 10.5  | Playwright Browser Check     | Low      | DEV-52 | Pending |
+## Story 10.2: Robust UI Selectors (DEV-41)
 
-### Story Summaries
+As a maintainer,
+I want browser automation to use stable selectors,
+So that Plane UI updates don't break the automation.
 
-**10.1 Configurable Agent Credentials (DEV-40):** Allow customization of agent
-email pattern and password via environment variables or config.
+**Acceptance Criteria:**
 
-**10.2 Robust UI Selectors (DEV-41):** Replace fragile CSS selectors with stable
-patterns (data-testid, aria-labels, role-based queries).
+**Given** signup form is displayed
+**When** filling email field
+**Then** selector uses data-testid or aria-label (not CSS class)
 
-**10.3 Retry Mechanism (DEV-42):** Add retry logic for browser automation
-failures with exponential backoff.
+**Given** workspace creation form is displayed
+**When** filling workspace name
+**Then** selector uses role-based query or data-testid
 
-**10.4 Workspace Slug Customization (DEV-44):** Allow users to customize
-workspace slug. Interactive mode prompts with default, non-interactive uses
-default.
+**Given** API token page is displayed
+**When** generating token
+**Then** selector uses stable pattern with fallback options
 
-**10.5 Playwright Browser Check (DEV-52):** Check if Playwright browser is
-installed before attempting automation. Show clear error with install command.
+**Given** primary selector fails
+**When** element not found
+**Then** fallback selector is attempted (NFR2)
+**And** warning is logged about potential UI change
+
+## Story 10.3: Retry Mechanism (DEV-42)
+
+As a user on unreliable network,
+I want browser operations to retry on failure,
+So that transient issues don't cause setup to fail.
+
+**Acceptance Criteria:**
+
+**Given** browser operation fails
+**When** error is transient (timeout, network)
+**Then** operation is retried with exponential backoff
+**And** max 3 retries with 1s, 2s, 4s delays
+
+**Given** browser operation fails
+**When** error is permanent (element not found after wait)
+**Then** no retry, immediate failure with clear message
+
+**Given** all retries exhausted
+**When** operation still fails
+**Then** helpful error message shown
+**And** suggestion to retry with --headed for debugging
+
+## Story 10.4: Workspace Slug Customization (DEV-44)
+
+As a user,
+I want to customize my workspace slug,
+So that I can use meaningful names instead of auto-generated ones.
+
+**Acceptance Criteria:**
+
+**Given** --workspace-slug flag is provided
+**When** setup runs
+**Then** provided slug is used directly
+
+**Given** interactive mode (no -y flag)
+**When** no --workspace-slug provided
+**Then** prompt shows default slug with option to customize
+
+**Given** non-interactive mode (-y flag)
+**When** no --workspace-slug provided
+**Then** default slug is used automatically
+
+## Story 10.5: Playwright Browser Check (DEV-52)
+
+As a user,
+I want clear error if Playwright browser is not installed,
+So that I know how to fix the issue before automation starts.
+
+**Acceptance Criteria:**
+
+**Given** Playwright chromium is not installed
+**When** setup starts Phase 0 (blockers)
+**Then** error: "Playwright browser not installed"
+**And** shows command: "npx playwright install chromium"
+
+**Given** Playwright chromium is installed
+**When** setup starts Phase 0
+**Then** check passes silently
+**And** flow continues to Phase 1
 
 ## Phase 3 Flowchart
 
