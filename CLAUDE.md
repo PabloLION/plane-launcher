@@ -53,3 +53,25 @@ MD5 is used because:
 - Use `info()`, `warn()`, `error()` from `logger.js` for output
 - All output goes to stderr (MCP protocol uses stdout)
 - Test files: `*.test.ts` colocated with source
+
+## Development Workflow
+
+### Branching Strategy
+
+- **One branch per story** (not per epic)
+- Each story = one feature branch → merge to main
+- Use atomic commits within each branch
+
+### Quality Gates Before Merge
+
+1. Run **code-simplifier** agent on the branch
+2. Run **PR review** on the branch (treat as if it were a PR)
+3. At **end of epic**: run a thorough/hard PR review
+
+### Mandatory Pause Between Branches
+
+- **Always stop after merging a branch** (for compaction)
+- Before pausing:
+  - Pre-read next story to understand upcoming work
+  - Tell user what context to preserve for compact instruction
+- This applies regardless of how recently a pause occurred
