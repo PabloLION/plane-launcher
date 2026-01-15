@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock logger
 vi.mock("./logger.js", () => ({
@@ -6,16 +6,24 @@ vi.mock("./logger.js", () => ({
   warn: vi.fn(),
 }));
 
+// Mock retry module to avoid actual delays in tests
+vi.mock("./retry.js", () => ({
+  retryWithBackoff: vi.fn(async (operation) => operation()),
+}));
+
 // Mock global fetch
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
 import {
+  checkInstanceStatus,
+  checkInstanceStatusWithRetry,
   checkWorkspaceAccess,
   getWorkspaceBySlug,
   listProjects,
   validateCredentials,
 } from "./plane-api.js";
+import { retryWithBackoff } from "./retry.js";
 
 const testConfig = {
   apiKey: "test-api-key",
@@ -244,5 +252,134 @@ describe("checkWorkspaceAccess", () => {
       exists: false,
       workspace: null,
     });
+  });
+});
+
+describe("checkInstanceStatus", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns isSetupDone: false for fresh Plane instance", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          instance: { is_setup_done: false },
+        }),
+    });
+
+    const result = await checkInstanceStatus("http://localhost:8000");
+
+    expect(result).toEqual({ isSetupDone: false });
+    expect(mockFetch).toHaveBeenCalledWith(
+      "http://localhost:8000/api/instances/",
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+      }),
+    );
+  });
+
+  it("returns isSetupDone: true for existing Plane instance", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          instance: { is_setup_done: true },
+        }),
+    });
+
+    const result = await checkInstanceStatus("http://localhost:8000");
+
+    expect(result).toEqual({ isSetupDone: true });
+  });
+
+  it("returns null when API returns error status", async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+    });
+
+    const result = await checkInstanceStatus("http://localhost:8000");
+
+    expect(result).toBeNull();
+  });
+
+  it("returns null when response has no instance field", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+
+    const result = await checkInstanceStatus("http://localhost:8000");
+
+    expect(result).toBeNull();
+  });
+
+  it("returns null when fetch throws network error", async () => {
+    mockFetch.mockRejectedValue(new Error("Network error"));
+
+    const result = await checkInstanceStatus("http://localhost:8000");
+
+    expect(result).toBeNull();
+  });
+
+  it("returns null when fetch is aborted (timeout)", async () => {
+    mockFetch.mockRejectedValue(new DOMException("Aborted", "AbortError"));
+
+    const result = await checkInstanceStatus("http://localhost:8000");
+
+    expect(result).toBeNull();
+  });
+
+  it("does not include X-API-Key header (public endpoint)", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          instance: { is_setup_done: false },
+        }),
+    });
+
+    await checkInstanceStatus("http://localhost:8000");
+
+    const fetchCall = mockFetch.mock.calls[0];
+    expect(fetchCall[1]).not.toHaveProperty("headers");
+  });
+});
+
+describe("checkInstanceStatusWithRetry", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("calls retryWithBackoff with correct parameters", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          instance: { is_setup_done: true },
+        }),
+    });
+
+    await checkInstanceStatusWithRetry("http://localhost:8000");
+
+    expect(retryWithBackoff).toHaveBeenCalledWith(expect.any(Function), {
+      operationLabel: "Instance status check",
+    });
+  });
+
+  it("returns result from retryWithBackoff", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          instance: { is_setup_done: true },
+        }),
+    });
+
+    const result = await checkInstanceStatusWithRetry("http://localhost:8000");
+
+    expect(result).toEqual({ isSetupDone: true });
   });
 });

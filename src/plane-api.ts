@@ -4,6 +4,8 @@
  */
 
 import { info, warn } from "./logger.js";
+import { retryWithBackoff } from "./retry.js";
+import type { InstanceStatus, InstanceStatusApiResponse } from "./types.js";
 
 export interface PlaneWorkspace {
   id: string;
@@ -26,19 +28,23 @@ interface ApiClientConfig {
 /** Default timeout for API requests in milliseconds */
 const API_TIMEOUT_MS = 30_000;
 
-async function apiRequest<T>(
-  config: ApiClientConfig,
-  path: string,
+/**
+ * Fetch JSON with timeout support.
+ * Returns null on any error (network, timeout, non-2xx response).
+ */
+async function fetchWithTimeout<T>(
+  url: string,
+  headers?: Record<string, string>,
 ): Promise<T | null> {
-  const url = `${config.backendUrl}${path}`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
 
   try {
-    const res = await fetch(url, {
-      headers: { "X-API-Key": config.apiKey },
-      signal: controller.signal,
-    });
+    const options: RequestInit = { signal: controller.signal };
+    if (headers) {
+      options.headers = headers;
+    }
+    const res = await fetch(url, options);
     if (!res.ok) {
       return null;
     }
@@ -48,6 +54,61 @@ async function apiRequest<T>(
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+function apiRequest<T>(
+  config: ApiClientConfig,
+  path: string,
+): Promise<T | null> {
+  const url = `${config.backendUrl}${path}`;
+  return fetchWithTimeout<T>(url, { "X-API-Key": config.apiKey });
+}
+
+function publicApiRequest<T>(
+  backendUrl: string,
+  path: string,
+): Promise<T | null> {
+  const url = `${backendUrl}${path}`;
+  return fetchWithTimeout<T>(url);
+}
+
+/**
+ * Check Plane instance status (fresh vs existing).
+ * This endpoint requires no authentication.
+ *
+ * @param backendUrl - Plane backend URL (e.g., http://localhost:8000)
+ * @returns Instance status or null on error
+ */
+export async function checkInstanceStatus(
+  backendUrl: string,
+): Promise<InstanceStatus | null> {
+  const response = await publicApiRequest<InstanceStatusApiResponse>(
+    backendUrl,
+    "/api/instances/",
+  );
+
+  if (!response?.instance) {
+    return null;
+  }
+
+  return {
+    isSetupDone: response.instance.is_setup_done,
+  };
+}
+
+/**
+ * Check Plane instance status with retry on transient failures.
+ * Uses exponential backoff per NFR6.
+ *
+ * @param backendUrl - Plane backend URL (e.g., http://localhost:8000)
+ * @returns Instance status or null after all retries exhausted
+ */
+export async function checkInstanceStatusWithRetry(
+  backendUrl: string,
+): Promise<InstanceStatus | null> {
+  return retryWithBackoff(() => checkInstanceStatus(backendUrl), {
+    operationLabel: "Instance status check",
+  });
 }
 
 /**

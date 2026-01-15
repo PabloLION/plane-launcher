@@ -59,3 +59,22 @@ export interface JsonErrorPayload {
   retryable?: boolean;
   details?: unknown;
 }
+
+/**
+ * Instance status from /api/instances/ endpoint (no auth required).
+ * Used to detect if Plane is a fresh install or existing instance.
+ */
+export interface InstanceStatus {
+  /** True if initial admin setup has been completed */
+  isSetupDone: boolean;
+}
+
+/**
+ * Raw API response from /api/instances/ endpoint.
+ * The actual API returns nested structure with `instance.is_setup_done`.
+ */
+export interface InstanceStatusApiResponse {
+  instance: {
+    is_setup_done: boolean;
+  };
+}
