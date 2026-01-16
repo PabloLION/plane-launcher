@@ -7,8 +7,9 @@ import { writeConfigs } from "./config-writer.js";
 import { buildDefaultConfig, resolveConfig } from "./config.js";
 import { ensurePlaneContainers } from "./docker.js";
 import { writeStructuredError } from "./errors.js";
-import { debug, debugJson, error, info } from "./logger.js";
+import { debug, debugJson, error, info, warn } from "./logger.js";
 import { launchMcpServer } from "./mcp.js";
+import { checkInstanceStatusWithRetry } from "./plane-api.js";
 import {
   detectPrerequisites,
   printPrerequisiteStatus,
@@ -59,6 +60,17 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
   if (!result.status.planeHealthy) {
     info("\nPlane is not running. Starting Plane first...");
     await ensurePlaneContainers(config);
+  }
+
+  // Phase 2: Check if this is a fresh Plane instance (needs admin setup)
+  // TODO(Story 9-2): Route to admin creation when isSetupDone=false
+  const instanceStatus = await checkInstanceStatusWithRetry(config.backendUrl);
+  if (instanceStatus === null) {
+    warn("Could not determine instance status. Continuing with setup...");
+  } else if (instanceStatus.isSetupDone) {
+    info("Existing Plane instance detected.");
+  } else {
+    info("Fresh Plane instance detected - admin setup required.");
   }
 
   if (result.hasManualCredentials && result.needsConfigGeneration) {
