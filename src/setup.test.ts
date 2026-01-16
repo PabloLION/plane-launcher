@@ -8,6 +8,7 @@ const {
   mockClick,
   mockWaitFor,
   mockTextContent,
+  mockCount,
   mockGoto,
   mockWaitForLoadState,
   mockLocatorFn,
@@ -22,6 +23,7 @@ const {
   const mockClick = vi.fn();
   const mockWaitFor = vi.fn();
   const mockTextContent = vi.fn();
+  const mockCount = vi.fn();
   const mockGoto = vi.fn();
   const mockWaitForLoadState = vi.fn();
   const mockLocatorFn = vi.fn();
@@ -33,6 +35,7 @@ const {
     click: mockClick,
     waitFor: mockWaitFor,
     textContent: mockTextContent,
+    count: mockCount,
   };
 
   const mockPage = {
@@ -55,6 +58,7 @@ const {
     mockClick,
     mockWaitFor,
     mockTextContent,
+    mockCount,
     mockGoto,
     mockWaitForLoadState,
     mockLocatorFn,
@@ -75,6 +79,7 @@ vi.mock("@playwright/test", () => ({
 
 import {
   generateWorkspaceSlug,
+  runAdminSetup,
   runBrowserOnboarding,
   runOnboarding,
 } from "./setup.js";
@@ -368,5 +373,133 @@ describe("runOnboarding", () => {
       headless: true,
       slowMo: 0,
     });
+  });
+});
+
+describe("runAdminSetup", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFill.mockResolvedValue(undefined);
+    mockClick.mockResolvedValue(undefined);
+    mockWaitFor.mockResolvedValue(undefined);
+    mockCount.mockResolvedValue(0); // No confirm password field by default
+    mockGoto.mockResolvedValue(undefined);
+    mockWaitForLoadState.mockResolvedValue(undefined);
+    mockLocatorFn.mockReturnValue(mockLocator);
+    mockContext.newPage.mockResolvedValue(mockPage);
+    mockBrowser.newContext.mockResolvedValue(mockContext);
+    mockClose.mockResolvedValue(undefined);
+    mockLaunch.mockResolvedValue(mockBrowser);
+  });
+
+  it("launches browser and completes admin setup", async () => {
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+    });
+
+    expect(mockLaunch).toHaveBeenCalled();
+    expect(mockGoto).toHaveBeenCalledWith("http://localhost:9144");
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  it("uses default admin credentials", async () => {
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+    });
+
+    expect(mockFill).toHaveBeenCalledWith("admin@plane.local");
+    expect(mockFill).toHaveBeenCalledWith("PlaneAdmin123!");
+  });
+
+  it("uses custom admin credentials when provided", async () => {
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+      adminEmail: "custom-admin@example.com",
+      adminPassword: "CustomAdmin123!",
+    });
+
+    expect(mockFill).toHaveBeenCalledWith("custom-admin@example.com");
+    expect(mockFill).toHaveBeenCalledWith("CustomAdmin123!");
+  });
+
+  it("fills confirm password when field exists", async () => {
+    mockCount.mockResolvedValue(1); // Confirm password field exists
+
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+      adminPassword: "TestPass123!",
+    });
+
+    // Password should be filled twice (password + confirm)
+    expect(mockFill).toHaveBeenCalledWith("TestPass123!");
+    // The fill is called 3 times: email, password, confirm password
+    expect(mockFill).toHaveBeenCalledTimes(3);
+  });
+
+  it("skips confirm password when field does not exist", async () => {
+    mockCount.mockResolvedValue(0); // No confirm password field
+
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+    });
+
+    // Only email and password filled (2 times)
+    expect(mockFill).toHaveBeenCalledTimes(2);
+  });
+
+  it("respects headless option", async () => {
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+      headless: true,
+    });
+
+    expect(mockLaunch).toHaveBeenCalledWith({
+      headless: true,
+      slowMo: 0,
+    });
+  });
+
+  it("uses slowMo when not headless", async () => {
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+      headless: false,
+    });
+
+    expect(mockLaunch).toHaveBeenCalledWith({
+      headless: false,
+      slowMo: 100,
+    });
+  });
+
+  it("closes browser after successful setup", async () => {
+    await runAdminSetup({
+      frontendUrl: "http://localhost:9144",
+    });
+
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  it("closes browser even when setup fails", async () => {
+    mockGoto.mockRejectedValueOnce(new Error("Navigation failed"));
+
+    await expect(
+      runAdminSetup({
+        frontendUrl: "http://localhost:9144",
+      }),
+    ).rejects.toThrow("Navigation failed");
+
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  it("handles browser launch failure gracefully", async () => {
+    mockLaunch.mockRejectedValueOnce(new Error("Browser launch failed"));
+
+    await expect(
+      runAdminSetup({
+        frontendUrl: "http://localhost:9144",
+      }),
+    ).rejects.toThrow("Browser launch failed");
+
+    expect(mockClose).not.toHaveBeenCalled();
   });
 });
