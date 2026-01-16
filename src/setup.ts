@@ -68,6 +68,24 @@ async function waitForNavigation(page: Page, timeout = 30000): Promise<void> {
   await page.waitForLoadState("networkidle", { timeout });
 }
 
+/** Fill email/password form and submit */
+async function submitAuthForm(
+  page: Page,
+  email: string,
+  password: string,
+): Promise<void> {
+  const emailInput = page.locator('input[name="email"]');
+  await emailInput.fill(email);
+
+  const passwordInput = page.locator('input[name="password"]');
+  await passwordInput.fill(password);
+
+  const submitButton = page.locator('button[type="submit"]');
+  await submitButton.click();
+
+  await waitForNavigation(page);
+}
+
 async function createWorkspace(
   page: Page,
   slug: string,
@@ -94,6 +112,48 @@ async function createWorkspace(
   info("Workspace created successfully");
 }
 
+async function attemptSignup(
+  page: Page,
+  email: string,
+  password: string,
+  frontendUrl: string,
+): Promise<boolean> {
+  await page.goto(`${frontendUrl}/sign-up`);
+  await waitForNavigation(page);
+  await submitAuthForm(page, email, password);
+
+  // Check for duplicate email error (account already exists)
+  const errorElement = page.locator('[data-testid="error-message"], .error');
+  const hasError = (await errorElement.count()) > 0;
+
+  if (hasError) {
+    const errorText = (await errorElement.first().textContent()) ?? "";
+    if (
+      errorText.toLowerCase().includes("already") ||
+      errorText.toLowerCase().includes("exist")
+    ) {
+      return false; // Account exists, need to login
+    }
+  }
+
+  const currentUrl = page.url();
+  return !currentUrl.includes("/sign-up");
+}
+
+async function attemptLogin(
+  page: Page,
+  email: string,
+  password: string,
+  frontendUrl: string,
+): Promise<boolean> {
+  await page.goto(`${frontendUrl}/sign-in`);
+  await waitForNavigation(page);
+  await submitAuthForm(page, email, password);
+
+  const currentUrl = page.url();
+  return !currentUrl.includes("/sign-in");
+}
+
 async function createUserAccount(
   page: Page,
   email: string,
@@ -102,23 +162,27 @@ async function createUserAccount(
 ): Promise<void> {
   info(`Creating user account: ${email}`);
 
-  await page.goto(`${frontendUrl}/sign-up`);
-  await waitForNavigation(page);
+  // Try signup first
+  const signupSuccess = await attemptSignup(page, email, password, frontendUrl);
 
-  // Fill email
-  const emailInput = page.locator('input[name="email"]');
-  await emailInput.fill(email);
+  if (signupSuccess) {
+    info("User account created successfully");
+    return;
+  }
 
-  // Fill password
-  const passwordInput = page.locator('input[name="password"]');
-  await passwordInput.fill(password);
+  // Signup failed (likely account exists), try login
+  info("Account may already exist, attempting login...");
+  const loginSuccess = await attemptLogin(page, email, password, frontendUrl);
 
-  // Submit
-  const submitButton = page.locator('button[type="submit"]');
-  await submitButton.click();
+  if (loginSuccess) {
+    info("Logged in to existing account successfully");
+    return;
+  }
 
-  await waitForNavigation(page);
-  info("User account created successfully");
+  // Both failed - throw error with config suggestion
+  throw new Error(
+    `Failed to create or login to agent account (${email}). If the account exists with a different password, configure the correct password via --agent-password or PLANE_AGENT_PASSWORD.`,
+  );
 }
 
 async function generateApiToken(
