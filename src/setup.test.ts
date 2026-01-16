@@ -9,9 +9,11 @@ const {
   mockWaitFor,
   mockTextContent,
   mockCount,
+  mockFirst,
   mockGoto,
   mockWaitForLoadState,
   mockLocatorFn,
+  mockUrl,
   mockClose,
   mockLaunch,
   mockLocator,
@@ -24,9 +26,11 @@ const {
   const mockWaitFor = vi.fn();
   const mockTextContent = vi.fn();
   const mockCount = vi.fn();
+  const mockFirst = vi.fn();
   const mockGoto = vi.fn();
   const mockWaitForLoadState = vi.fn();
   const mockLocatorFn = vi.fn();
+  const mockUrl = vi.fn();
   const mockClose = vi.fn();
   const mockLaunch = vi.fn();
 
@@ -36,12 +40,14 @@ const {
     waitFor: mockWaitFor,
     textContent: mockTextContent,
     count: mockCount,
+    first: mockFirst,
   };
 
   const mockPage = {
     goto: mockGoto,
     waitForLoadState: mockWaitForLoadState,
     locator: mockLocatorFn,
+    url: mockUrl,
   };
 
   const mockContext = {
@@ -59,9 +65,11 @@ const {
     mockWaitFor,
     mockTextContent,
     mockCount,
+    mockFirst,
     mockGoto,
     mockWaitForLoadState,
     mockLocatorFn,
+    mockUrl,
     mockClose,
     mockLaunch,
     mockLocator,
@@ -147,9 +155,12 @@ describe("runBrowserOnboarding", () => {
     mockClick.mockResolvedValue(undefined);
     mockWaitFor.mockResolvedValue(undefined);
     mockTextContent.mockResolvedValue("mock-api-token-12345");
+    mockCount.mockResolvedValue(0); // No error elements by default
+    mockFirst.mockReturnValue({ textContent: mockTextContent });
     mockGoto.mockResolvedValue(undefined);
     mockWaitForLoadState.mockResolvedValue(undefined);
     mockLocatorFn.mockReturnValue(mockLocator);
+    mockUrl.mockReturnValue("http://localhost:9144/dashboard"); // Navigated away from signup/signin
     mockContext.newPage.mockResolvedValue(mockPage);
     mockBrowser.newContext.mockResolvedValue(mockContext);
     mockClose.mockResolvedValue(undefined);
@@ -314,6 +325,80 @@ describe("runBrowserOnboarding", () => {
 
     expect(result.apiToken).toBe("token-with-spaces");
   });
+
+  it("falls back to login when signup fails (account exists)", async () => {
+    // First URL check returns signup page (signup failed)
+    // Second URL check returns dashboard (login succeeded)
+    mockUrl
+      .mockReturnValueOnce("http://localhost:9144/sign-up")
+      .mockReturnValueOnce("http://localhost:9144/dashboard");
+
+    const result = await runBrowserOnboarding(
+      {
+        frontendUrl: "http://localhost:9144",
+      },
+      "/Users/test/project",
+    );
+
+    // Should have navigated to both signup and signin
+    expect(mockGoto).toHaveBeenCalledWith("http://localhost:9144/sign-up");
+    expect(mockGoto).toHaveBeenCalledWith("http://localhost:9144/sign-in");
+    expect(result.apiToken).toBe("mock-api-token-12345");
+  });
+
+  it("falls back to login when error message indicates existing account", async () => {
+    // Error element found with "already exists" message
+    mockCount.mockResolvedValueOnce(1); // Error element exists
+    mockFirst.mockReturnValue({
+      textContent: vi.fn().mockResolvedValue("Email already exists"),
+    });
+    // After login, URL shows dashboard (success)
+    mockUrl.mockReturnValueOnce("http://localhost:9144/dashboard");
+
+    const result = await runBrowserOnboarding(
+      {
+        frontendUrl: "http://localhost:9144",
+      },
+      "/Users/test/project",
+    );
+
+    expect(mockGoto).toHaveBeenCalledWith("http://localhost:9144/sign-in");
+    expect(result.apiToken).toBe("mock-api-token-12345");
+  });
+
+  it("throws error with password config suggestion when both signup and login fail", async () => {
+    // Both signup and login fail (URL stays on auth pages)
+    mockUrl
+      .mockReturnValueOnce("http://localhost:9144/sign-up") // Signup failed
+      .mockReturnValueOnce("http://localhost:9144/sign-in"); // Login failed
+
+    await expect(
+      runBrowserOnboarding(
+        {
+          frontendUrl: "http://localhost:9144",
+          agentEmail: "test@example.com",
+        },
+        "/Users/test/project",
+      ),
+    ).rejects.toThrow(
+      "Failed to create or login to agent account (test@example.com)",
+    );
+  });
+
+  it("error message includes password configuration hint", async () => {
+    mockUrl
+      .mockReturnValueOnce("http://localhost:9144/sign-up")
+      .mockReturnValueOnce("http://localhost:9144/sign-in");
+
+    await expect(
+      runBrowserOnboarding(
+        {
+          frontendUrl: "http://localhost:9144",
+        },
+        "/Users/test/project",
+      ),
+    ).rejects.toThrow("--agent-password or PLANE_AGENT_PASSWORD");
+  });
 });
 
 describe("runOnboarding", () => {
@@ -323,9 +408,12 @@ describe("runOnboarding", () => {
     mockClick.mockResolvedValue(undefined);
     mockWaitFor.mockResolvedValue(undefined);
     mockTextContent.mockResolvedValue("mock-api-token-12345");
+    mockCount.mockResolvedValue(0);
+    mockFirst.mockReturnValue({ textContent: mockTextContent });
     mockGoto.mockResolvedValue(undefined);
     mockWaitForLoadState.mockResolvedValue(undefined);
     mockLocatorFn.mockReturnValue(mockLocator);
+    mockUrl.mockReturnValue("http://localhost:8080/dashboard");
     mockContext.newPage.mockResolvedValue(mockPage);
     mockBrowser.newContext.mockResolvedValue(mockContext);
     mockClose.mockResolvedValue(undefined);
