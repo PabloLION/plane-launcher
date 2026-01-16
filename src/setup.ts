@@ -19,8 +19,25 @@ export interface OnboardingOptions {
   headless?: boolean;
 }
 
+export interface AdminSetupOptions {
+  frontendUrl: string;
+  adminEmail?: string;
+  adminPassword?: string;
+  headless?: boolean;
+}
+
 const DEFAULT_AGENT_EMAIL = "agent@plane.local";
 const DEFAULT_AGENT_PASSWORD = "PlaneAgent123!";
+const DEFAULT_ADMIN_EMAIL = "admin@plane.local";
+const DEFAULT_ADMIN_PASSWORD = "PlaneAdmin123!";
+
+/** Browser launch options: headless mode uses no slowMo, visible mode uses 100ms */
+function buildLaunchOptions(headless: boolean): {
+  headless: boolean;
+  slowMo: number;
+} {
+  return { headless, slowMo: headless ? 0 : 100 };
+}
 
 /**
  * Generate a workspace slug from the current working directory.
@@ -142,6 +159,68 @@ async function generateApiToken(
   return token.trim();
 }
 
+/**
+ * Complete Plane admin setup for fresh instances.
+ * This creates the initial admin account and sets is_setup_done=true.
+ * Should only be called when is_setup_done=false (fresh instance).
+ */
+export async function runAdminSetup(options: AdminSetupOptions): Promise<void> {
+  const {
+    frontendUrl,
+    adminEmail = DEFAULT_ADMIN_EMAIL,
+    adminPassword = DEFAULT_ADMIN_PASSWORD,
+    headless = false,
+  } = options;
+
+  info("Starting admin setup for fresh Plane instance...");
+  info(`Admin email: ${adminEmail}`);
+
+  let browser: Browser | null = null;
+
+  try {
+    browser = await chromium.launch(buildLaunchOptions(headless));
+
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    // Navigate to frontend - fresh instance redirects to god-mode setup
+    await page.goto(frontendUrl);
+    await waitForNavigation(page);
+
+    // Wait for and fill the admin email field
+    const emailInput = page.locator('input[name="email"]');
+    await emailInput.waitFor({ timeout: 10000 });
+    await emailInput.fill(adminEmail);
+
+    // Fill password
+    const passwordInput = page.locator('input[name="password"]');
+    await passwordInput.fill(adminPassword);
+
+    // Look for confirm password field (if exists in setup flow)
+    const confirmPasswordInput = page.locator(
+      'input[name="confirm_password"], input[name="confirmPassword"]',
+    );
+    if ((await confirmPasswordInput.count()) > 0) {
+      await confirmPasswordInput.fill(adminPassword);
+    }
+
+    // Submit the form
+    const submitButton = page.locator('button[type="submit"]');
+    await submitButton.click();
+
+    await waitForNavigation(page);
+    info("Admin setup completed successfully!");
+  } catch (err) {
+    warn(`Admin setup failed: ${err}`);
+    throw err;
+  } /* v8 ignore start - finally block handles browser cleanup when launch fails */ finally {
+    if (browser) {
+      await browser.close();
+    }
+  }
+  /* v8 ignore stop */
+}
+
 export async function runBrowserOnboarding(
   options: OnboardingOptions,
   cwd: string = process.cwd(),
@@ -161,10 +240,7 @@ export async function runBrowserOnboarding(
   let browser: Browser | null = null;
 
   try {
-    browser = await chromium.launch({
-      headless,
-      slowMo: headless ? 0 : 100,
-    });
+    browser = await chromium.launch(buildLaunchOptions(headless));
 
     const context = await browser.newContext();
     const page = await context.newPage();

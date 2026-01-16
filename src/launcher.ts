@@ -14,7 +14,7 @@ import {
   detectPrerequisites,
   printPrerequisiteStatus,
 } from "./prerequisites.js";
-import { runOnboarding } from "./setup.js";
+import { runAdminSetup, runOnboarding } from "./setup.js";
 import type { ResolvedLauncherConfig } from "./types.js";
 
 async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
@@ -63,14 +63,23 @@ async function runSetup(config: ResolvedLauncherConfig): Promise<void> {
   }
 
   // Phase 2: Check if this is a fresh Plane instance (needs admin setup)
-  // TODO(Story 9-2): Route to admin creation when isSetupDone=false
   const instanceStatus = await checkInstanceStatusWithRetry(config.backendUrl);
   if (instanceStatus === null) {
     warn("Could not determine instance status. Continuing with setup...");
   } else if (instanceStatus.isSetupDone) {
-    info("Existing Plane instance detected.");
+    info("Existing Plane instance detected - skipping admin setup.");
   } else {
-    info("Fresh Plane instance detected - admin setup required.");
+    info("Fresh Plane instance detected - running admin setup...");
+    try {
+      await runAdminSetup({
+        frontendUrl: config.frontendUrl,
+        headless: !config.headed,
+      });
+    } catch (err) {
+      error(`Admin setup failed: ${err}`);
+      process.exitCode = 1;
+      return;
+    }
   }
 
   if (result.hasManualCredentials && result.needsConfigGeneration) {
