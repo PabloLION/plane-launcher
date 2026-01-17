@@ -78,3 +78,32 @@ export interface InstanceStatusApiResponse {
     is_setup_done: boolean;
   };
 }
+
+/**
+ * Tri-state for workspace existence checks.
+ * - `exists`: Workspace confirmed to exist (200 with valid data)
+ * - `does_not_exist`: Workspace confirmed not to exist (404)
+ * - `unknown`: Cannot determine (network error, timeout, 500, empty response)
+ */
+export type WorkspaceExistence = "exists" | "does_not_exist" | "unknown";
+
+/**
+ * Result of checking workspace existence via API.
+ * Distinguishes between "not found" and "check failed".
+ */
+export interface WorkspaceCheckResult {
+  existence: WorkspaceExistence;
+  workspace: PlaneWorkspace | null;
+  /** Error message if existence is 'unknown' */
+  error?: string;
+}
+
+/**
+ * Workspace data from Plane API.
+ * Moved here for shared use between plane-api.ts and types.
+ */
+export interface PlaneWorkspace {
+  id: string;
+  slug: string;
+  name: string;
+}

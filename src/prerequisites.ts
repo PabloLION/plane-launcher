@@ -4,13 +4,14 @@ import { join } from "node:path";
 
 import { checkPlaneStatus } from "./docker.js";
 import { info, warn } from "./logger.js";
-import type { ResolvedLauncherConfig } from "./types.js";
+import { checkWorkspaceAccess } from "./plane-api.js";
+import type { ResolvedLauncherConfig, WorkspaceExistence } from "./types.js";
 
 export interface PrerequisiteStatus {
   dockerRunning: boolean;
   planeRunning: boolean;
   planeHealthy: boolean;
-  workspaceExists: boolean | null;
+  workspaceExists: WorkspaceExistence;
   tokenExists: boolean;
   mcpConfigExists: boolean;
 }
@@ -54,26 +55,16 @@ export async function checkPlaneHealthy(
 
 export async function checkWorkspaceExists(
   config: ResolvedLauncherConfig,
-): Promise<boolean | null> {
+): Promise<WorkspaceExistence> {
   if (!config.apiKey || !config.workspaceSlug) {
-    return null;
+    return "unknown";
   }
 
-  try {
-    const url = `${config.backendUrl}/api/v1/workspaces/${config.workspaceSlug}/`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-
-    const res = await fetch(url, {
-      headers: { "X-API-Key": config.apiKey },
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-
-    return res.ok;
-  } catch {
-    return null;
-  }
+  const result = await checkWorkspaceAccess(
+    { apiKey: config.apiKey, backendUrl: config.backendUrl },
+    config.workspaceSlug,
+  );
+  return result.existence;
 }
 
 export function checkTokenExists(config: ResolvedLauncherConfig): boolean {
@@ -93,10 +84,10 @@ export async function detectPrerequisites(
     ? await checkPlaneHealthy(config)
     : { running: false, healthy: false };
   const tokenExists = checkTokenExists(config);
-  const workspaceExists =
+  const workspaceExists: WorkspaceExistence =
     dockerRunning && planeStatus.healthy
       ? await checkWorkspaceExists(config)
-      : null;
+      : "unknown";
   const mcpConfigExists = checkMcpConfigExists(cwd);
 
   const status: PrerequisiteStatus = {
@@ -112,16 +103,17 @@ export async function detectPrerequisites(
   const hasManualCredentials =
     Boolean(config.apiKey?.trim()) && Boolean(config.workspaceSlug?.trim());
 
-  // Skip browser onboarding if manual credentials provided OR workspace verified
+  // Browser onboarding needed only when workspace definitively doesn't exist
+  // "unknown" does NOT trigger onboarding (Story 9-5: avoid false positives)
   const needsBrowserOnboarding =
     !hasManualCredentials &&
-    (!tokenExists || workspaceExists === false || workspaceExists === null);
+    (!tokenExists || workspaceExists === "does_not_exist");
   const needsConfigGeneration = !mcpConfigExists;
   const allReady =
     dockerRunning &&
     planeStatus.healthy &&
     tokenExists &&
-    (workspaceExists === true || hasManualCredentials) &&
+    (workspaceExists === "exists" || hasManualCredentials) &&
     mcpConfigExists;
 
   return {
@@ -156,12 +148,14 @@ export function printPrerequisiteStatus(result: PrerequisiteResult): void {
     `  ${status.tokenExists ? "✓" : "✗"} API token ${status.tokenExists ? "configured" : "not configured"}`,
   );
 
-  if (status.workspaceExists === null) {
-    info("  - Workspace check skipped (no token or Plane not healthy)");
-  } else {
+  if (status.workspaceExists === "unknown") {
     info(
-      `  ${status.workspaceExists ? "✓" : "✗"} Workspace ${status.workspaceExists ? "exists" : "not found"}`,
+      "  - Workspace check inconclusive (no token, error, or Plane not healthy)",
     );
+  } else if (status.workspaceExists === "exists") {
+    info("  ✓ Workspace exists");
+  } else {
+    info("  ✗ Workspace not found");
   }
 
   info(
