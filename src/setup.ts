@@ -26,10 +26,25 @@ export interface AdminSetupOptions {
   headless?: boolean;
 }
 
-const DEFAULT_AGENT_EMAIL = "agent@plane.local";
 const DEFAULT_AGENT_PASSWORD = "PlaneAgent123!";
 const DEFAULT_ADMIN_EMAIL = "admin@plane.local";
 const DEFAULT_ADMIN_PASSWORD = "PlaneAdmin123!";
+
+/**
+ * Generate agent email from workspace slug.
+ * Format: agent-{workspace-slug}@plane.local
+ * This ensures each workspace has a unique agent account.
+ */
+export function generateAgentEmail(workspaceSlug: string): string {
+  return `agent-${workspaceSlug}@plane.local`;
+}
+
+/**
+ * Get agent password from AGENT_PASSWORD env var or use default.
+ */
+export function getAgentPassword(): string {
+  return process.env.AGENT_PASSWORD ?? DEFAULT_AGENT_PASSWORD;
+}
 
 /** Browser launch options: headless mode uses no slowMo, visible mode uses 100ms */
 function buildLaunchOptions(headless: boolean): {
@@ -214,7 +229,7 @@ async function createUserAccount(
 
   // Both failed - throw error with config suggestion
   throw new Error(
-    `Failed to create or login to agent account (${email}). If the account exists with a different password, configure the correct password via --agent-password or PLANE_AGENT_PASSWORD.`,
+    `Failed to create or login to agent account (${email}). If the account exists with a different password, set AGENT_PASSWORD environment variable.`,
   );
 }
 
@@ -322,14 +337,13 @@ export async function runBrowserOnboarding(
   options: OnboardingOptions,
   cwd: string = process.cwd(),
 ): Promise<OnboardingCredentials> {
-  const {
-    frontendUrl,
-    agentEmail = DEFAULT_AGENT_EMAIL,
-    agentPassword = DEFAULT_AGENT_PASSWORD,
-    headless = false,
-  } = options;
+  const { frontendUrl, headless = false } = options;
 
   const workspaceSlug = generateWorkspaceSlug(cwd);
+
+  // Agent email derived from workspace slug, password from env var or default
+  const agentEmail = options.agentEmail ?? generateAgentEmail(workspaceSlug);
+  const agentPassword = options.agentPassword ?? getAgentPassword();
 
   info(`Starting browser onboarding for workspace: ${workspaceSlug}`);
   info(`Frontend URL: ${frontendUrl}`);
