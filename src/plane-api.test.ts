@@ -221,7 +221,7 @@ describe("checkWorkspaceAccess", () => {
     vi.clearAllMocks();
   });
 
-  it("returns exists: true and workspace when found", async () => {
+  it("returns existence: 'exists' and workspace when found", async () => {
     const mockWorkspace = {
       id: "ws-123",
       slug: "test-workspace",
@@ -235,12 +235,12 @@ describe("checkWorkspaceAccess", () => {
     const result = await checkWorkspaceAccess(testConfig, "test-workspace");
 
     expect(result).toEqual({
-      exists: true,
+      existence: "exists",
       workspace: mockWorkspace,
     });
   });
 
-  it("returns exists: false and null when not found", async () => {
+  it("returns existence: 'does_not_exist' when 404", async () => {
     mockFetch.mockResolvedValue({
       ok: false,
       status: 404,
@@ -249,8 +249,65 @@ describe("checkWorkspaceAccess", () => {
     const result = await checkWorkspaceAccess(testConfig, "nonexistent");
 
     expect(result).toEqual({
-      exists: false,
+      existence: "does_not_exist",
       workspace: null,
+    });
+  });
+
+  it("returns existence: 'unknown' when server error", async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 500,
+    });
+
+    const result = await checkWorkspaceAccess(testConfig, "test-workspace");
+
+    expect(result).toEqual({
+      existence: "unknown",
+      workspace: null,
+      error: "HTTP 500",
+    });
+  });
+
+  it("returns existence: 'unknown' when network error", async () => {
+    mockFetch.mockRejectedValue(new Error("Network error"));
+
+    const result = await checkWorkspaceAccess(testConfig, "test-workspace");
+
+    expect(result).toEqual({
+      existence: "unknown",
+      workspace: null,
+      error: "Network error",
+    });
+  });
+
+  it("returns existence: 'unknown' when response is empty", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(null),
+    });
+
+    const result = await checkWorkspaceAccess(testConfig, "test-workspace");
+
+    expect(result).toEqual({
+      existence: "unknown",
+      workspace: null,
+      error: "Empty or invalid response",
+    });
+  });
+
+  it("returns existence: 'unknown' when response missing id", async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ slug: "test", name: "Test" }),
+    });
+
+    const result = await checkWorkspaceAccess(testConfig, "test-workspace");
+
+    expect(result).toEqual({
+      existence: "unknown",
+      workspace: null,
+      error: "Empty or invalid response",
     });
   });
 });

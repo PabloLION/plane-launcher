@@ -146,23 +146,32 @@ describe("checkWorkspaceExists", () => {
     vi.clearAllMocks();
   });
 
-  it("returns null when apiKey is missing", async () => {
+  it("returns 'unknown' when apiKey is missing", async () => {
     const config = { ...buildDefaultConfig(), workspaceSlug: "test-workspace" };
     (config as { apiKey?: string }).apiKey = undefined;
 
     const result = await checkWorkspaceExists(config);
-    expect(result).toBeNull();
+    expect(result).toBe("unknown");
   });
 
-  it("returns null when workspaceSlug is missing", async () => {
+  it("returns 'unknown' when workspaceSlug is missing", async () => {
     const config = { ...buildDefaultConfig(), apiKey: "test-key" };
 
     const result = await checkWorkspaceExists(config);
-    expect(result).toBeNull();
+    expect(result).toBe("unknown");
   });
 
-  it("returns true when API returns 200 OK", async () => {
-    mockFetch.mockResolvedValue({ ok: true });
+  it("returns 'exists' when API returns 200 OK with valid workspace", async () => {
+    const mockWorkspace = {
+      id: "ws-123",
+      slug: "test-workspace",
+      name: "Test",
+    };
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockWorkspace),
+    });
 
     const config = {
       ...buildDefaultConfig(),
@@ -173,7 +182,7 @@ describe("checkWorkspaceExists", () => {
 
     const result = await checkWorkspaceExists(config);
 
-    expect(result).toBe(true);
+    expect(result).toBe("exists");
     expect(mockFetch).toHaveBeenCalledWith(
       "http://localhost:8000/api/v1/workspaces/test-workspace/",
       expect.objectContaining({
@@ -182,7 +191,7 @@ describe("checkWorkspaceExists", () => {
     );
   });
 
-  it("returns false when API returns non-OK response", async () => {
+  it("returns 'does_not_exist' when API returns 404", async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404 });
 
     const config = {
@@ -193,10 +202,24 @@ describe("checkWorkspaceExists", () => {
     };
 
     const result = await checkWorkspaceExists(config);
-    expect(result).toBe(false);
+    expect(result).toBe("does_not_exist");
   });
 
-  it("returns null when fetch throws an error", async () => {
+  it("returns 'unknown' when API returns 500", async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 500 });
+
+    const config = {
+      ...buildDefaultConfig(),
+      apiKey: "test-key",
+      workspaceSlug: "test-workspace",
+      backendUrl: "http://localhost:8000",
+    };
+
+    const result = await checkWorkspaceExists(config);
+    expect(result).toBe("unknown");
+  });
+
+  it("returns 'unknown' when fetch throws an error", async () => {
     mockFetch.mockRejectedValue(new Error("Network error"));
 
     const config = {
@@ -207,7 +230,7 @@ describe("checkWorkspaceExists", () => {
     };
 
     const result = await checkWorkspaceExists(config);
-    expect(result).toBeNull();
+    expect(result).toBe("unknown");
   });
 });
 
@@ -393,7 +416,12 @@ describe("detectPrerequisites", () => {
       containersRunning: true,
       healthReady: true,
     });
-    mockFetch.mockResolvedValue({ ok: true });
+    const mockWorkspace = { id: "ws-1", slug: "test-workspace", name: "Test" };
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockWorkspace),
+    });
 
     const config = {
       ...buildDefaultConfig(),
@@ -403,7 +431,7 @@ describe("detectPrerequisites", () => {
     };
     const result = await detectPrerequisites(config, testDir);
 
-    expect(result.status.workspaceExists).toBe(true);
+    expect(result.status.workspaceExists).toBe("exists");
     expect(mockFetch).toHaveBeenCalled();
   });
 
@@ -424,7 +452,12 @@ describe("detectPrerequisites", () => {
       containersRunning: true,
       healthReady: true,
     });
-    mockFetch.mockResolvedValue({ ok: true });
+    const mockWorkspace = { id: "ws-1", slug: "test-workspace", name: "Test" };
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockWorkspace),
+    });
 
     const config = {
       ...buildDefaultConfig(),
@@ -438,11 +471,11 @@ describe("detectPrerequisites", () => {
     expect(result.status.dockerRunning).toBe(true);
     expect(result.status.planeHealthy).toBe(true);
     expect(result.status.tokenExists).toBe(true);
-    expect(result.status.workspaceExists).toBe(true);
+    expect(result.status.workspaceExists).toBe("exists");
     expect(result.status.mcpConfigExists).toBe(true);
   });
 
-  it("returns allReady true when hasManualCredentials even if workspaceExists is null", async () => {
+  it("returns allReady true when hasManualCredentials even if workspaceExists is unknown", async () => {
     await writeFile(join(testDir, ".mcp.json"), "{}");
 
     mockExecFile.mockImplementation(
@@ -469,7 +502,7 @@ describe("detectPrerequisites", () => {
     };
     const result = await detectPrerequisites(config, testDir);
 
-    expect(result.status.workspaceExists).toBeNull();
+    expect(result.status.workspaceExists).toBe("unknown");
     expect(result.hasManualCredentials).toBe(true);
     expect(result.allReady).toBe(true);
   });
@@ -486,7 +519,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: true,
+        workspaceExists: "exists",
         tokenExists: true,
         mcpConfigExists: true,
       },
@@ -509,7 +542,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: false,
         planeRunning: false,
         planeHealthy: false,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: false,
         mcpConfigExists: false,
       },
@@ -533,7 +566,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: false,
         planeHealthy: false,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: false,
         mcpConfigExists: false,
       },
@@ -559,7 +592,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: false,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: false,
         mcpConfigExists: false,
       },
@@ -582,7 +615,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: false,
         mcpConfigExists: false,
       },
@@ -599,13 +632,13 @@ describe("printPrerequisiteStatus", () => {
     );
   });
 
-  it("prints workspace check skipped when workspaceExists is null", () => {
+  it("prints workspace check inconclusive when workspaceExists is unknown", () => {
     const result: PrerequisiteResult = {
       status: {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: true,
         mcpConfigExists: true,
       },
@@ -618,17 +651,17 @@ describe("printPrerequisiteStatus", () => {
     printPrerequisiteStatus(result);
 
     expect(mockInfo).toHaveBeenCalledWith(
-      "  - Workspace check skipped (no token or Plane not healthy)",
+      "  - Workspace check inconclusive (no token, error, or Plane not healthy)",
     );
   });
 
-  it("prints workspace exists when workspaceExists is true", () => {
+  it("prints workspace exists when workspaceExists is 'exists'", () => {
     const result: PrerequisiteResult = {
       status: {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: true,
+        workspaceExists: "exists",
         tokenExists: true,
         mcpConfigExists: true,
       },
@@ -645,13 +678,13 @@ describe("printPrerequisiteStatus", () => {
     );
   });
 
-  it("prints workspace not found when workspaceExists is false", () => {
+  it("prints workspace not found when workspaceExists is 'does_not_exist'", () => {
     const result: PrerequisiteResult = {
       status: {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: false,
+        workspaceExists: "does_not_exist",
         tokenExists: true,
         mcpConfigExists: true,
       },
@@ -674,7 +707,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: true,
         mcpConfigExists: true,
       },
@@ -697,7 +730,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: true,
+        workspaceExists: "exists",
         tokenExists: true,
         mcpConfigExists: true,
       },
@@ -720,7 +753,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: true,
+        workspaceExists: "exists",
         tokenExists: true,
         mcpConfigExists: false,
       },
@@ -744,7 +777,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: true,
         mcpConfigExists: true,
       },
@@ -767,7 +800,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: true,
         planeRunning: true,
         planeHealthy: true,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: false,
         mcpConfigExists: true,
       },
@@ -790,7 +823,7 @@ describe("printPrerequisiteStatus", () => {
         dockerRunning: false,
         planeRunning: false,
         planeHealthy: false,
-        workspaceExists: null,
+        workspaceExists: "unknown",
         tokenExists: false,
         mcpConfigExists: false,
       },

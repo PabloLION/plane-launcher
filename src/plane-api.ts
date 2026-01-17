@@ -3,15 +3,17 @@
  * Used by setup flow to check existing resources before creating new ones.
  */
 
-import { info, warn } from "./logger.js";
+import { info } from "./logger.js";
 import { retryWithBackoff } from "./retry.js";
-import type { InstanceStatus, InstanceStatusApiResponse } from "./types.js";
+import type {
+  InstanceStatus,
+  InstanceStatusApiResponse,
+  PlaneWorkspace,
+  WorkspaceCheckResult,
+  WorkspaceExistence,
+} from "./types.js";
 
-export interface PlaneWorkspace {
-  id: string;
-  slug: string;
-  name: string;
-}
+export type { PlaneWorkspace };
 
 export interface PlaneProject {
   id: string;
@@ -20,7 +22,7 @@ export interface PlaneProject {
   description: string;
 }
 
-interface ApiClientConfig {
+export interface ApiClientConfig {
   apiKey: string;
   backendUrl: string;
 }
@@ -173,15 +175,56 @@ export async function validateCredentials(
 
 /**
  * Check if a workspace exists and we have access to it.
- * Used to determine if we need browser onboarding or can reuse existing workspace.
+ * Returns tri-state result distinguishing "not found" from "check failed".
+ *
+ * @returns WorkspaceCheckResult with existence state and optional workspace data
  */
 export async function checkWorkspaceAccess(
   config: ApiClientConfig,
   slug: string,
-): Promise<{ exists: boolean; workspace: PlaneWorkspace | null }> {
-  const workspace = await getWorkspaceBySlug(config, slug);
-  return {
-    exists: workspace !== null,
-    workspace,
-  };
+): Promise<WorkspaceCheckResult> {
+  const url = `${config.backendUrl}/api/v1/workspaces/${slug}/`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(url, {
+      headers: { "X-API-Key": config.apiKey },
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    // 404 = workspace definitively does not exist
+    if (res.status === 404) {
+      return { existence: "does_not_exist", workspace: null };
+    }
+
+    // Non-2xx (other than 404) = unknown state
+    if (!res.ok) {
+      return {
+        existence: "unknown",
+        workspace: null,
+        error: `HTTP ${res.status}`,
+      };
+    }
+
+    // Parse response
+    const data = (await res.json()) as PlaneWorkspace;
+
+    // Empty or invalid response = unknown state
+    if (!data || !data.id || !data.slug) {
+      return {
+        existence: "unknown",
+        workspace: null,
+        error: "Empty or invalid response",
+      };
+    }
+
+    info(`Found existing workspace: ${data.name} (${data.slug})`);
+    return { existence: "exists", workspace: data };
+  } catch (err) {
+    clearTimeout(timeoutId);
+    const message = err instanceof Error ? err.message : String(err);
+    return { existence: "unknown", workspace: null, error: message };
+  }
 }
