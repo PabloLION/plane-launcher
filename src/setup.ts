@@ -1,10 +1,148 @@
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
 
-import { type Browser, type Page, chromium } from "@playwright/test";
+import {
+  type Browser,
+  type Locator,
+  type Page,
+  chromium,
+} from "@playwright/test";
 
 import { info, warn } from "./logger.js";
 import type { ResolvedLauncherConfig } from "./types.js";
+
+/**
+ * Selector definition with primary and fallback options.
+ * Selectors are tried in order until one matches.
+ */
+interface SelectorDef {
+  /** Human-readable name for logging */
+  name: string;
+  /** Ordered list of selectors to try (first match wins) */
+  selectors: string[];
+}
+
+/**
+ * Try multiple selectors in order, return first match.
+ * Logs warning if fallback selector is used.
+ */
+async function findElement(page: Page, def: SelectorDef): Promise<Locator> {
+  for (let i = 0; i < def.selectors.length; i++) {
+    const selector = def.selectors[i];
+    const locator = page.locator(selector);
+    const count = await locator.count();
+
+    if (count > 0) {
+      if (i > 0) {
+        warn(
+          `Primary selector for "${def.name}" failed, using fallback #${i + 1}. ` +
+            `Plane UI may have changed. Primary: "${def.selectors[0]}", Used: "${selector}"`,
+        );
+      }
+      return locator.first();
+    }
+  }
+
+  // No selector matched - throw with helpful message
+  throw new Error(
+    `Element "${def.name}" not found. Tried selectors: ${def.selectors.join(", ")}. Plane UI may have changed significantly.`,
+  );
+}
+
+/**
+ * Selector definitions for all UI elements.
+ * Primary selectors use stable patterns (data-testid, name, role).
+ * Fallbacks use text-based patterns as last resort.
+ */
+const SELECTORS = {
+  emailInput: {
+    name: "email input",
+    selectors: ['input[name="email"]', 'input[type="email"]', "#email"],
+  },
+  passwordInput: {
+    name: "password input",
+    selectors: [
+      'input[name="password"]',
+      'input[type="password"]',
+      "#password",
+    ],
+  },
+  confirmPasswordInput: {
+    name: "confirm password input",
+    selectors: [
+      'input[name="confirm_password"]',
+      'input[name="confirmPassword"]',
+      "#confirm_password",
+    ],
+  },
+  submitButton: {
+    name: "submit button",
+    selectors: ['button[type="submit"]', "button:has-text('Submit')"],
+  },
+  errorMessage: {
+    name: "error message",
+    selectors: [
+      '[data-testid="error-message"]',
+      '[role="alert"]',
+      ".error-message",
+      ".error",
+    ],
+  },
+  workspaceNameInput: {
+    name: "workspace name input",
+    selectors: [
+      'input[name="name"]',
+      'input[placeholder*="name" i]',
+      "#workspace-name",
+    ],
+  },
+  workspaceSlugInput: {
+    name: "workspace slug input",
+    selectors: [
+      'input[name="slug"]',
+      'input[placeholder*="slug" i]',
+      "#workspace-slug",
+    ],
+  },
+  createApiTokenButton: {
+    name: "create API token button",
+    selectors: [
+      '[data-testid="create-api-token-button"]',
+      'button[aria-label*="create" i][aria-label*="token" i]',
+      "button:has-text('Create API Token')",
+      "button:has-text('Add API Token')",
+      "button:has-text('New Token')",
+    ],
+  },
+  tokenNameInput: {
+    name: "token name input",
+    selectors: [
+      '[data-testid="token-name-input"]',
+      'input[name="token_name"]',
+      'input[name="tokenName"]',
+      'input[placeholder*="token" i]',
+      'input[placeholder*="name" i]',
+    ],
+  },
+  createTokenSubmitButton: {
+    name: "create token submit button",
+    selectors: [
+      '[data-testid="create-token-submit"]',
+      'button[type="submit"]:has-text("Create")',
+      "button:has-text('Create')",
+      "button:has-text('Generate')",
+    ],
+  },
+  apiTokenValue: {
+    name: "API token value",
+    selectors: [
+      '[data-testid="api-token-value"]',
+      '[data-testid="token-value"]',
+      ".api-token-value",
+      "code",
+    ],
+  },
+} as const satisfies Record<string, SelectorDef>;
 
 export interface OnboardingCredentials {
   workspaceSlug: string;
@@ -89,13 +227,13 @@ async function submitAuthForm(
   email: string,
   password: string,
 ): Promise<void> {
-  const emailInput = page.locator('input[name="email"]');
+  const emailInput = await findElement(page, SELECTORS.emailInput);
   await emailInput.fill(email);
 
-  const passwordInput = page.locator('input[name="password"]');
+  const passwordInput = await findElement(page, SELECTORS.passwordInput);
   await passwordInput.fill(password);
 
-  const submitButton = page.locator('button[type="submit"]');
+  const submitButton = await findElement(page, SELECTORS.submitButton);
   await submitButton.click();
 
   await waitForNavigation(page);
@@ -145,15 +283,15 @@ async function createWorkspace(
   await waitForNavigation(page);
 
   // Fill workspace name (same as slug for simplicity)
-  const nameInput = page.locator('input[name="name"]');
+  const nameInput = await findElement(page, SELECTORS.workspaceNameInput);
   await nameInput.fill(slug);
 
   // Fill workspace slug
-  const slugInput = page.locator('input[name="slug"]');
+  const slugInput = await findElement(page, SELECTORS.workspaceSlugInput);
   await slugInput.fill(slug);
 
   // Submit the form
-  const submitButton = page.locator('button[type="submit"]');
+  const submitButton = await findElement(page, SELECTORS.submitButton);
   await submitButton.click();
 
   await waitForNavigation(page);
@@ -171,11 +309,20 @@ async function attemptSignup(
   await submitAuthForm(page, email, password);
 
   // Check for duplicate email error (account already exists)
-  const errorElement = page.locator('[data-testid="error-message"], .error');
-  const hasError = (await errorElement.count()) > 0;
+  // Note: We don't use findElement here because error might not exist (success case)
+  let hasError = false;
+  let errorText = "";
+  for (const selector of SELECTORS.errorMessage.selectors) {
+    const errorElement = page.locator(selector);
+    const count = await errorElement.count();
+    if (count > 0) {
+      hasError = true;
+      errorText = (await errorElement.first().textContent()) ?? "";
+      break;
+    }
+  }
 
   if (hasError) {
-    const errorText = (await errorElement.first().textContent()) ?? "";
     if (
       errorText.toLowerCase().includes("already") ||
       errorText.toLowerCase().includes("exist")
@@ -247,24 +394,40 @@ async function generateApiToken(
   await waitForNavigation(page);
 
   // Click "Create API Token" button
-  const createButton = page.locator('button:has-text("Create API Token")');
+  const createButton = await findElement(page, SELECTORS.createApiTokenButton);
   await createButton.click();
 
   // Fill token name
-  const tokenNameInput = page.locator('input[placeholder*="token"]');
+  const tokenNameInput = await findElement(page, SELECTORS.tokenNameInput);
   await tokenNameInput.fill("plane-launcher-agent");
 
   // Submit
-  const submitButton = page.locator('button:has-text("Create")');
+  const submitButton = await findElement(
+    page,
+    SELECTORS.createTokenSubmitButton,
+  );
   await submitButton.click();
 
   // Wait for token to appear and capture it
-  const tokenElement = page.locator('[data-testid="api-token-value"]');
-  await tokenElement.waitFor({ timeout: 10000 });
+  // Try each selector until we find the token value
+  let token: string | null = null;
+  for (const selector of SELECTORS.apiTokenValue.selectors) {
+    try {
+      const tokenElement = page.locator(selector);
+      await tokenElement.waitFor({ timeout: 5000 });
+      token = await tokenElement.textContent();
+      if (token?.trim()) {
+        break;
+      }
+    } catch {
+      // Try next selector
+    }
+  }
 
-  const token = await tokenElement.textContent();
   if (!token) {
-    throw new Error("Failed to capture API token");
+    throw new Error(
+      `Failed to capture API token. Tried selectors: ${SELECTORS.apiTokenValue.selectors.join(", ")}. Plane UI may have changed.`,
+    );
   }
 
   info("API token generated successfully");
@@ -300,24 +463,30 @@ export async function runAdminSetup(options: AdminSetupOptions): Promise<void> {
     await waitForNavigation(page);
 
     // Wait for and fill the admin email field
-    const emailInput = page.locator('input[name="email"]');
-    await emailInput.waitFor({ timeout: 10000 });
+    const emailInput = await findElement(page, SELECTORS.emailInput);
     await emailInput.fill(adminEmail);
 
     // Fill password
-    const passwordInput = page.locator('input[name="password"]');
+    const passwordInput = await findElement(page, SELECTORS.passwordInput);
     await passwordInput.fill(adminPassword);
 
     // Look for confirm password field (if exists in setup flow)
-    const confirmPasswordInput = page.locator(
-      'input[name="confirm_password"], input[name="confirmPassword"]',
-    );
-    if ((await confirmPasswordInput.count()) > 0) {
-      await confirmPasswordInput.fill(adminPassword);
+    // Note: We don't use findElement here because the field might not exist
+    let confirmFound = false;
+    for (const selector of SELECTORS.confirmPasswordInput.selectors) {
+      const confirmPasswordInput = page.locator(selector);
+      if ((await confirmPasswordInput.count()) > 0) {
+        await confirmPasswordInput.fill(adminPassword);
+        confirmFound = true;
+        break;
+      }
+    }
+    if (!confirmFound) {
+      info("No confirm password field found (may not be required)");
     }
 
     // Submit the form
-    const submitButton = page.locator('button[type="submit"]');
+    const submitButton = await findElement(page, SELECTORS.submitButton);
     await submitButton.click();
 
     await waitForNavigation(page);

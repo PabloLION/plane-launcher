@@ -8,40 +8,50 @@ const {
   mockClick,
   mockWaitFor,
   mockTextContent,
-  mockCount,
-  mockFirst,
   mockGoto,
   mockWaitForLoadState,
   mockLocatorFn,
   mockUrl,
   mockClose,
   mockLaunch,
-  mockLocator,
   mockPage,
   mockContext,
   mockBrowser,
+  selectorCountOverrides,
 } = vi.hoisted(() => {
   const mockFill = vi.fn();
   const mockClick = vi.fn();
   const mockWaitFor = vi.fn();
   const mockTextContent = vi.fn();
-  const mockCount = vi.fn();
-  const mockFirst = vi.fn();
   const mockGoto = vi.fn();
   const mockWaitForLoadState = vi.fn();
-  const mockLocatorFn = vi.fn();
   const mockUrl = vi.fn();
   const mockClose = vi.fn();
   const mockLaunch = vi.fn();
 
-  const mockLocator = {
-    fill: mockFill,
-    click: mockClick,
-    waitFor: mockWaitFor,
-    textContent: mockTextContent,
-    count: mockCount,
-    first: mockFirst,
-  };
+  // Map to override count for specific selector patterns
+  // When empty or selector not found, default count is 1 (element exists)
+  const selectorCountOverrides = new Map<string, number>();
+
+  // Create a locator factory that returns selector-aware mocks
+  const mockLocatorFn = vi.fn((selector: string) => {
+    const locatorMock = {
+      fill: mockFill,
+      click: mockClick,
+      waitFor: mockWaitFor,
+      textContent: mockTextContent,
+      count: vi.fn().mockImplementation(() => {
+        // Check for exact selector override first
+        if (selectorCountOverrides.has(selector)) {
+          return Promise.resolve(selectorCountOverrides.get(selector));
+        }
+        // Default: element exists (count = 1)
+        return Promise.resolve(1);
+      }),
+      first: vi.fn().mockReturnThis(),
+    };
+    return locatorMock;
+  });
 
   const mockPage = {
     goto: mockGoto,
@@ -64,18 +74,16 @@ const {
     mockClick,
     mockWaitFor,
     mockTextContent,
-    mockCount,
-    mockFirst,
     mockGoto,
     mockWaitForLoadState,
     mockLocatorFn,
     mockUrl,
     mockClose,
     mockLaunch,
-    mockLocator,
     mockPage,
     mockContext,
     mockBrowser,
+    selectorCountOverrides,
   };
 });
 
@@ -190,16 +198,19 @@ describe("getAgentPassword", () => {
 describe("runBrowserOnboarding", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    selectorCountOverrides.clear();
     // Reset mock implementations
     mockFill.mockResolvedValue(undefined);
     mockClick.mockResolvedValue(undefined);
     mockWaitFor.mockResolvedValue(undefined);
     mockTextContent.mockResolvedValue("mock-api-token-12345");
-    mockCount.mockResolvedValue(0); // No error elements by default
-    mockFirst.mockReturnValue({ textContent: mockTextContent });
+    // By default, error message selectors return count=0 (no error)
+    selectorCountOverrides.set('[data-testid="error-message"]', 0);
+    selectorCountOverrides.set('[role="alert"]', 0);
+    selectorCountOverrides.set(".error-message", 0);
+    selectorCountOverrides.set(".error", 0);
     mockGoto.mockResolvedValue(undefined);
     mockWaitForLoadState.mockResolvedValue(undefined);
-    mockLocatorFn.mockReturnValue(mockLocator);
     mockUrl.mockReturnValue("http://localhost:9144/dashboard"); // Navigated away from signup/signin
     mockContext.newPage.mockResolvedValue(mockPage);
     mockBrowser.newContext.mockResolvedValue(mockContext);
@@ -344,7 +355,8 @@ describe("runBrowserOnboarding", () => {
   });
 
   it("throws error when API token capture fails", async () => {
-    mockTextContent.mockResolvedValueOnce(null);
+    // All token selectors should return null to simulate token not found
+    mockTextContent.mockResolvedValue(null);
 
     await expect(
       runBrowserOnboarding(
@@ -391,10 +403,9 @@ describe("runBrowserOnboarding", () => {
 
   it("falls back to login when error message indicates existing account", async () => {
     // Error element found with "already exists" message
-    mockCount.mockResolvedValueOnce(1); // Error element exists
-    mockFirst.mockReturnValue({
-      textContent: vi.fn().mockResolvedValue("Email already exists"),
-    });
+    // The first error selector should return count=1 to simulate error display
+    selectorCountOverrides.set('[data-testid="error-message"]', 1);
+    mockTextContent.mockResolvedValueOnce("Email already exists");
     // After login, URL shows dashboard (success)
     mockUrl.mockReturnValueOnce("http://localhost:9144/dashboard");
 
@@ -564,15 +575,18 @@ describe("runBrowserOnboarding", () => {
 describe("runOnboarding", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    selectorCountOverrides.clear();
     mockFill.mockResolvedValue(undefined);
     mockClick.mockResolvedValue(undefined);
     mockWaitFor.mockResolvedValue(undefined);
     mockTextContent.mockResolvedValue("mock-api-token-12345");
-    mockCount.mockResolvedValue(0);
-    mockFirst.mockReturnValue({ textContent: mockTextContent });
+    // By default, error message selectors return count=0 (no error)
+    selectorCountOverrides.set('[data-testid="error-message"]', 0);
+    selectorCountOverrides.set('[role="alert"]', 0);
+    selectorCountOverrides.set(".error-message", 0);
+    selectorCountOverrides.set(".error", 0);
     mockGoto.mockResolvedValue(undefined);
     mockWaitForLoadState.mockResolvedValue(undefined);
-    mockLocatorFn.mockReturnValue(mockLocator);
     mockUrl.mockReturnValue("http://localhost:8080/dashboard");
     mockContext.newPage.mockResolvedValue(mockPage);
     mockBrowser.newContext.mockResolvedValue(mockContext);
@@ -627,13 +641,16 @@ describe("runOnboarding", () => {
 describe("runAdminSetup", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    selectorCountOverrides.clear();
     mockFill.mockResolvedValue(undefined);
     mockClick.mockResolvedValue(undefined);
     mockWaitFor.mockResolvedValue(undefined);
-    mockCount.mockResolvedValue(0); // No confirm password field by default
+    // By default, confirm password field does not exist
+    selectorCountOverrides.set('input[name="confirm_password"]', 0);
+    selectorCountOverrides.set('input[name="confirmPassword"]', 0);
+    selectorCountOverrides.set("#confirm_password", 0);
     mockGoto.mockResolvedValue(undefined);
     mockWaitForLoadState.mockResolvedValue(undefined);
-    mockLocatorFn.mockReturnValue(mockLocator);
     mockContext.newPage.mockResolvedValue(mockPage);
     mockBrowser.newContext.mockResolvedValue(mockContext);
     mockClose.mockResolvedValue(undefined);
@@ -671,7 +688,8 @@ describe("runAdminSetup", () => {
   });
 
   it("fills confirm password when field exists", async () => {
-    mockCount.mockResolvedValue(1); // Confirm password field exists
+    // Confirm password field exists
+    selectorCountOverrides.set('input[name="confirm_password"]', 1);
 
     await runAdminSetup({
       frontendUrl: "http://localhost:9144",
@@ -685,7 +703,7 @@ describe("runAdminSetup", () => {
   });
 
   it("skips confirm password when field does not exist", async () => {
-    mockCount.mockResolvedValue(0); // No confirm password field
+    // Confirm password field does not exist (default from beforeEach)
 
     await runAdminSetup({
       frontendUrl: "http://localhost:9144",
