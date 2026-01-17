@@ -399,6 +399,123 @@ describe("runBrowserOnboarding", () => {
       ),
     ).rejects.toThrow("--agent-password or PLANE_AGENT_PASSWORD");
   });
+
+  it("skips workspace creation when workspace already exists (partial recovery)", async () => {
+    // Reset mock and set up dynamic URL tracking
+    mockUrl.mockReset();
+    let urlCallCount = 0;
+    mockUrl.mockImplementation(() => {
+      urlCallCount++;
+      if (urlCallCount === 1) return "http://localhost:9144/dashboard"; // Signup succeeded
+      // For workspace check, return URL with the actual slug (workspace exists)
+      const gotoCallCount = mockGoto.mock.calls.length;
+      if (gotoCallCount > 0) {
+        const lastGoto = mockGoto.mock.calls[gotoCallCount - 1][0] as string;
+        if (
+          lastGoto.match(/project-[a-f0-9]{4}$/) &&
+          !lastGoto.includes("/create-workspace")
+        ) {
+          return lastGoto; // Same URL means workspace exists
+        }
+      }
+      return "http://localhost:9144/dashboard";
+    });
+
+    const result = await runBrowserOnboarding(
+      {
+        frontendUrl: "http://localhost:9144",
+      },
+      "/Users/test/project",
+    );
+
+    const gotoCallArgs = mockGoto.mock.calls.map((call) => call[0] as string);
+    // Verify workspace check URL was visited
+    expect(
+      gotoCallArgs.some((url) => url.match(/\/project-[a-f0-9]{4}$/)),
+    ).toBe(true);
+    // Verify workspace creation was NOT attempted
+    expect(
+      gotoCallArgs.find((url) => url.includes("/create-workspace")),
+    ).toBeUndefined();
+    // Should still generate API token
+    expect(result.apiToken).toBe("mock-api-token-12345");
+  });
+
+  it("creates workspace when workspace does not exist", async () => {
+    // Reset mock and set up dynamic URL tracking
+    mockUrl.mockReset();
+    let urlCallCount = 0;
+    mockUrl.mockImplementation(() => {
+      urlCallCount++;
+      if (urlCallCount === 1) return "http://localhost:9144/dashboard"; // Signup succeeded
+      // For workspace check, return URL indicating redirect to create-workspace
+      if (urlCallCount === 2) return "http://localhost:9144/create-workspace";
+      return "http://localhost:9144/dashboard";
+    });
+
+    const result = await runBrowserOnboarding(
+      {
+        frontendUrl: "http://localhost:9144",
+      },
+      "/Users/test/project",
+    );
+
+    // Should navigate to create-workspace page
+    const gotoCallArgs = mockGoto.mock.calls.map((call) => call[0] as string);
+    expect(
+      gotoCallArgs.find((url) => url.includes("/create-workspace")),
+    ).toBeDefined();
+    expect(result.apiToken).toBe("mock-api-token-12345");
+  });
+
+  it("handles full partial recovery: login fallback + existing workspace", async () => {
+    // This tests the complete partial recovery scenario:
+    // 1. Account exists (signup fails, login succeeds)
+    // 2. Workspace exists (skip creation)
+    // 3. Generate new token
+
+    // Reset and set up fresh mock for URL tracking
+    mockUrl.mockReset();
+
+    // Track calls dynamically
+    let urlCallCount = 0;
+    mockUrl.mockImplementation(() => {
+      urlCallCount++;
+      if (urlCallCount === 1) return "http://localhost:9144/sign-up"; // Signup failed
+      if (urlCallCount === 2) return "http://localhost:9144/dashboard"; // Login succeeded
+      // For workspace check, return URL with the actual slug
+      const gotoCallCount = mockGoto.mock.calls.length;
+      if (gotoCallCount > 0) {
+        const lastGoto = mockGoto.mock.calls[gotoCallCount - 1][0] as string;
+        // If checking workspace, return URL that contains the slug (workspace exists)
+        if (
+          lastGoto.match(/project-[a-f0-9]{4}$/) &&
+          !lastGoto.includes("/create-workspace")
+        ) {
+          return lastGoto; // Same URL means workspace exists
+        }
+      }
+      return "http://localhost:9144/dashboard"; // Default
+    });
+
+    const result = await runBrowserOnboarding(
+      {
+        frontendUrl: "http://localhost:9144",
+      },
+      "/Users/test/project",
+    );
+
+    const gotoCallArgs = mockGoto.mock.calls.map((call) => call[0] as string);
+
+    // Verify login was attempted (signup failed first)
+    expect(gotoCallArgs).toContainEqual("http://localhost:9144/sign-in");
+    // Verify workspace creation was skipped
+    expect(gotoCallArgs).not.toContainEqual(
+      "http://localhost:9144/create-workspace",
+    );
+    // Verify token was still generated
+    expect(result.apiToken).toBe("mock-api-token-12345");
+  });
 });
 
 describe("runOnboarding", () => {

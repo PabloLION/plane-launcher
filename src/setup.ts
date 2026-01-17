@@ -86,6 +86,39 @@ async function submitAuthForm(
   await waitForNavigation(page);
 }
 
+/**
+ * Check if workspace exists by navigating to it.
+ * Returns true if workspace is accessible, false otherwise.
+ */
+async function checkWorkspaceExistsBrowser(
+  page: Page,
+  slug: string,
+  frontendUrl: string,
+): Promise<boolean> {
+  info(`Checking if workspace exists: ${slug}`);
+
+  await page.goto(`${frontendUrl}/${slug}`);
+  await waitForNavigation(page);
+
+  const currentUrl = page.url();
+
+  // If we're still on the workspace URL (not redirected to 404 or create-workspace),
+  // the workspace exists and we have access
+  const exists =
+    currentUrl.includes(`/${slug}`) &&
+    !currentUrl.includes("/create-workspace") &&
+    !currentUrl.includes("/404") &&
+    !currentUrl.includes("/error");
+
+  info(
+    exists
+      ? `Found existing workspace: ${slug}`
+      : `Workspace not found: ${slug}`,
+  );
+
+  return exists;
+}
+
 async function createWorkspace(
   page: Page,
   slug: string,
@@ -309,13 +342,22 @@ export async function runBrowserOnboarding(
     const context = await browser.newContext();
     const page = await context.newPage();
 
-    // Step 1: Create user account (needed before workspace)
+    // Step 1: Create or login to user account
     await createUserAccount(page, agentEmail, agentPassword, frontendUrl);
 
-    // Step 2: Create workspace
-    await createWorkspace(page, workspaceSlug, frontendUrl);
+    // Step 2: Check if workspace already exists (partial recovery scenario)
+    const workspaceExists = await checkWorkspaceExistsBrowser(
+      page,
+      workspaceSlug,
+      frontendUrl,
+    );
 
-    // Step 3: Generate API token
+    // Step 3: Create workspace if needed
+    if (!workspaceExists) {
+      await createWorkspace(page, workspaceSlug, frontendUrl);
+    }
+
+    // Step 4: Generate API token
     const apiToken = await generateApiToken(page, frontendUrl, workspaceSlug);
 
     info("Browser onboarding completed successfully!");
