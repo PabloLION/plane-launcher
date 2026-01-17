@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildDefaultConfig } from "./config.js";
 
@@ -86,7 +86,9 @@ vi.mock("@playwright/test", () => ({
 }));
 
 import {
+  generateAgentEmail,
   generateWorkspaceSlug,
+  getAgentPassword,
   runAdminSetup,
   runBrowserOnboarding,
   runOnboarding,
@@ -147,6 +149,44 @@ describe("generateWorkspaceSlug", () => {
   });
 });
 
+describe("generateAgentEmail", () => {
+  it("generates email from workspace slug", () => {
+    const email = generateAgentEmail("my-project-a1b2");
+    expect(email).toBe("agent-my-project-a1b2@plane.local");
+  });
+
+  it("handles complex workspace slugs", () => {
+    const email = generateAgentEmail("complex-project-name-1234");
+    expect(email).toBe("agent-complex-project-name-1234@plane.local");
+  });
+});
+
+describe("getAgentPassword", () => {
+  const originalEnv = process.env.AGENT_PASSWORD;
+
+  afterEach(() => {
+    if (originalEnv !== undefined) {
+      process.env.AGENT_PASSWORD = originalEnv;
+    } else {
+      // biome-ignore lint/performance/noDelete: process.env requires delete, = undefined becomes string "undefined"
+      delete process.env.AGENT_PASSWORD;
+    }
+  });
+
+  it("returns default password when AGENT_PASSWORD not set", () => {
+    // biome-ignore lint/performance/noDelete: process.env requires delete, = undefined becomes string "undefined"
+    delete process.env.AGENT_PASSWORD;
+    const password = getAgentPassword();
+    expect(password).toBe("PlaneAgent123!");
+  });
+
+  it("returns env var password when AGENT_PASSWORD is set", () => {
+    process.env.AGENT_PASSWORD = "CustomSecure123!";
+    const password = getAgentPassword();
+    expect(password).toBe("CustomSecure123!");
+  });
+});
+
 describe("runBrowserOnboarding", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -176,7 +216,10 @@ describe("runBrowserOnboarding", () => {
     );
 
     expect(result.workspaceSlug).toMatch(/^my-project-[a-f0-9]{4}$/);
-    expect(result.userEmail).toBe("agent@plane.local");
+    // Agent email is derived from workspace slug
+    expect(result.userEmail).toMatch(
+      /^agent-my-project-[a-f0-9]{4}@plane\.local$/,
+    );
     expect(result.apiToken).toBe("mock-api-token-12345");
   });
 
@@ -397,7 +440,7 @@ describe("runBrowserOnboarding", () => {
         },
         "/Users/test/project",
       ),
-    ).rejects.toThrow("--agent-password or PLANE_AGENT_PASSWORD");
+    ).rejects.toThrow("set AGENT_PASSWORD environment variable");
   });
 
   it("skips workspace creation when workspace already exists (partial recovery)", async () => {
