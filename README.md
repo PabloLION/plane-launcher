@@ -314,6 +314,11 @@ backend_url = "http://staging.example.com:8000"
 | `MCP_PLANE_SKIP_HEALTH_CHECK` | `skipHealthCheck`      |
 | `MCP_PLANE_LOG_DIR`           | `logDir`               |
 | `MCP_PLANE_PROFILE`           | `profile`              |
+| `AGENT_PASSWORD`              | (setup only)           |
+
+The `AGENT_PASSWORD` variable is used only during `setup` to set the password for
+the auto-created agent account. Use this if an agent account already exists with
+a different password, or to set a custom password for security.
 
 ## Error Handling
 
