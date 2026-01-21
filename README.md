@@ -1,5 +1,13 @@
 # MCP Plane Local
 
+> **Archived Project**: This project is no longer actively developed. After
+> analysis, we concluded that [Beads](https://github.com/steveyegge/beads) (a
+> git-backed issue tracker designed for AI agents) better serves the use case of
+> AI-agent task tracking. Plane's resource requirements (10+ Docker containers)
+> are overkill for single-agent workflows. See
+> [docs/analysis/project-future-assessment.md](docs/analysis/project-future-assessment.md)
+> for the full analysis.
+
 MCP Plane Local is an unofficial launcher for the Plane MCP server and a local
 Plane stack. It is maintained independently and is **not** an official Plane
 project. There is no affiliation, endorsement, or support guarantee from the
